@@ -66,7 +66,7 @@
 				<p-card>
 					<ng-template #header>
 						<div class="px-3 pt-3 flex align-items-center justify-content-between gap-2">
-							<div class="text-xl font-semibold">{{ 'updates.opencodeTitle' | transloco }}</div>
+							<div class="text-xl font-semibold">{{ 'updates.openCodeTitle' | transloco }}</div>
 							<p-tag
 								[value]="((currentResult()!.opencode.updateAvailable ? 'status.updateAvailable' : 'status.upToDate') | transloco)"
 								[severity]="currentResult()!.opencode.updateAvailable ? 'warn' : 'success'"

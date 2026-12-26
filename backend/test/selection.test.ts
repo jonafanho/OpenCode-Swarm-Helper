@@ -1,5 +1,5 @@
 import {describe, expect, it} from "vitest";
-import {buildModelCatalog, chooseGeneratorModel, selectModelsForBudget} from "@opencode-swarm-helper/shared";
+import {buildGeneratorCandidates, buildModelCatalog, selectModelsForBudget} from "@opencode-swarm-helper/shared";
 import {sampleModels} from "./helpers.js";
 
 const catalog = buildModelCatalog(sampleModels);
@@ -72,21 +72,52 @@ describe("selectModelsForBudget", () => {
 	});
 });
 
-describe("chooseGeneratorModel", () => {
-	it("uses the most cost-effective eligible model by default", () => {
-		const paid = catalog.paid.slice(0, 3);
-		const selected = paid[2]!;
-		expect(chooseGeneratorModel(paid, selected, "cheapest-paid").ref).toBe("opencode-go/model-a");
+describe("buildGeneratorCandidates", () => {
+	it("prefers free models, then cheapest paid models by default", () => {
+		const candidates = buildGeneratorCandidates(catalog, {
+			selectedModel: "opencode-go/model-c",
+			includeOpencodeGoFree: false,
+			includeOpencodeFree: true,
+		}, "cheapest-paid");
+		expect(candidates.map((model) => model.ref)).toEqual([
+			"opencode/free-1",
+			"opencode/free-2",
+			"opencode/free-3",
+			"opencode-go/model-a",
+			"opencode-go/model-b",
+			"opencode-go/model-c",
+		]);
 	});
 
-	it("uses the user-selected model when strategy is \"selected\"", () => {
-		const paid = catalog.paid.slice(0, 3);
-		const selected = paid[2]!;
-		expect(chooseGeneratorModel(paid, selected, "selected").ref).toBe(selected.ref);
+	it("prefers the selected paid model when strategy is \"selected\"", () => {
+		const candidates = buildGeneratorCandidates(catalog, {
+			selectedModel: "opencode-go/model-c",
+			includeOpencodeGoFree: false,
+			includeOpencodeFree: true,
+		}, "selected");
+		expect(candidates.map((model) => model.ref)).toEqual([
+			"opencode-go/model-c",
+			"opencode/free-1",
+			"opencode/free-2",
+			"opencode/free-3",
+			"opencode-go/model-a",
+			"opencode-go/model-b",
+		]);
 	});
 
-	it("falls back to the selected model when the eligible list is empty", () => {
-		const selected = catalog.paid[0]!;
-		expect(chooseGeneratorModel([], selected, "cheapest-paid").ref).toBe(selected.ref);
+	it("returns only selected free models for free-only generation", () => {
+		const candidates = buildGeneratorCandidates(catalog, {
+			selectedModel: "free",
+			includeOpencodeGoFree: true,
+			includeOpencodeFree: false,
+		}, "selected");
+		expect(candidates.map((model) => model.ref)).toEqual([
+			"opencode-go/go-free-1",
+			"opencode-go/go-free-2",
+		]);
+	});
+
+	it("returns an empty list for an unknown paid selection", () => {
+		expect(buildGeneratorCandidates(catalog, {selectedModel: "opencode-go/missing"}, "cheapest-paid")).toEqual([]);
 	});
 });

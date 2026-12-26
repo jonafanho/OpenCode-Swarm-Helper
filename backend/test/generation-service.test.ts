@@ -160,16 +160,16 @@ describe("GenerationService.generate", () => {
 		expect(state.generationRequests[0]!.prompt).toContain("- opencode-go/go-free-2\n");
 	});
 
-	it("tries paid models from cheapest to most expensive when no free models are selected", async () => {
+	it("uses the selected paid model first when strategy is \"selected\"", async () => {
 		const {service, state} = await makeFixture({}, {generatorModelStrategy: "selected"});
 		const result = await service.generate({selectedModel: "opencode-go/model-c"});
 		expect(result.generatorModel).toEqual({
 			providerID: "opencode-go",
-			id: "model-a",
-			ref: "opencode-go/model-a",
+			id: "model-c",
+			ref: "opencode-go/model-c",
 			strategy: "selected",
 		});
-		expect(state.generationRequests[0]!.model).toEqual({providerID: "opencode-go", id: "model-a"});
+		expect(state.generationRequests[0]!.model).toEqual({providerID: "opencode-go", id: "model-c"});
 	});
 
 	it("falls back to the next model when a generator candidate fails", async () => {

@@ -706,7 +706,7 @@ describe("POST /api/generate", () => {
 		expect(body.usedModels).toHaveLength(6);
 	});
 
-	it("uses the cheapest paid model first when no free models are selected, and omits unchecked free groups", async () => {
+	it("uses the selected paid model first when strategy is \"selected\" and no free models are included", async () => {
 		const {app, state} = await setup({
 			config: {generatorModelStrategy: "selected"},
 			state: {generationText: JSON.stringify(GENERATED_CONFIG)},
@@ -719,11 +719,11 @@ describe("POST /api/generate", () => {
 		expect(response.statusCode).toBe(200);
 		expect(response.json().generatorModel).toEqual({
 			providerID: "opencode-go",
-			id: "model-a",
-			ref: "opencode-go/model-a",
+			id: "model-c",
+			ref: "opencode-go/model-c",
 			strategy: "selected",
 		});
-		expect(state.generationRequests[0]!.model).toEqual({providerID: "opencode-go", id: "model-a"});
+		expect(state.generationRequests[0]!.model).toEqual({providerID: "opencode-go", id: "model-c"});
 		expect(state.generationRequests[0]!.prompt).not.toContain("- opencode/free-1");
 	});
 

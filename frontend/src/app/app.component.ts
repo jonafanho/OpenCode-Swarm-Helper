@@ -3,7 +3,6 @@ import {takeUntilDestroyed} from "@angular/core/rxjs-interop";
 import {Title} from "@angular/platform-browser";
 import {NavigationEnd, Router, RouterOutlet} from "@angular/router";
 import {TranslocoPipe, TranslocoService} from "@jsverse/transloco";
-import {ConfirmationService} from "@openng/optimus-ui/api";
 import {ConfirmDialog} from "@openng/optimus-ui/confirmdialog";
 import {Tab, TabList, Tabs} from "@openng/optimus-ui/tabs";
 import {Toast} from "@openng/optimus-ui/toast";
@@ -23,8 +22,7 @@ export class AppComponent {
 
 	readonly activeTab = signal(this.currentTab(this.router.url));
 
-	// ConfirmationService is injected to ensure feature components can use confirm dialogs.
-	constructor(_confirmation: ConfirmationService) {
+	constructor() {
 		this.transloco.selectTranslate("app.title").subscribe((value) => this.title.setTitle(value));
 		this.router.events.pipe(
 			filter((event): event is NavigationEnd => event instanceof NavigationEnd),

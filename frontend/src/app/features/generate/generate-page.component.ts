@@ -41,8 +41,6 @@ export class GeneratePageComponent implements OnInit {
 
 	readonly paidModels = computed(() => this.catalog()?.paid ?? []);
 	readonly freeGroups = computed(() => this.catalog()?.free ?? {opencodeGo: [], opencode: [], other: []});
-	readonly selectedPaidModel = computed(() => this.paidModels().find((model) => model.ref === this.selectedModel()) ?? null);
-	readonly isFreeOnly = computed(() => this.selectedModel() === FREE_MODEL_SELECTION);
 
 	readonly budgetModels = computed(() => {
 		const catalog = this.catalog();
@@ -142,29 +140,6 @@ export class GeneratePageComponent implements OnInit {
 		void this.router.navigateByUrl("/config");
 	}
 
-	saveToConfig(): void {
-		const result = this.result();
-		if (!result) {
-			return;
-		}
-		this.generating.set(true);
-		this.api.saveConfig(result.content).subscribe({
-			next: (saved) => {
-				this.generating.set(false);
-				this.messages.add({
-					severity: saved.restart.ok ? "success" : "warn",
-					summary: this.translate.translate(saved.restart.ok ? "config.saveSuccess" : "config.saveRestartFailed"),
-					detail: saved.snapshot ? this.translate.translate("config.saveSuccessSnapshot", {name: saved.snapshot.name}) : this.translate.translate("config.saveSuccessNoSnapshot"),
-				});
-			},
-			error: (error: unknown) => {
-				this.generating.set(false);
-				const detail = this.describeError(error);
-				this.pageError.set(detail);
-				this.messages.add({severity: "error", summary: this.translate.translate("config.saveFailed"), detail});
-			},
-		});
-	}
 
 	async copyJson(): Promise<void> {
 		const result = this.result();

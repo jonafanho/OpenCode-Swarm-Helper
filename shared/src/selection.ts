@@ -7,6 +7,30 @@ export interface BudgetSelection {
 	includeOpencodeFree?: boolean;
 }
 
+function uniqueModels(models: readonly ModelOption[]): ModelOption[] {
+	const seen = new Set<string>();
+	const result: ModelOption[] = [];
+	for (const model of models) {
+		if (seen.has(model.ref)) {
+			continue;
+		}
+		seen.add(model.ref);
+		result.push(model);
+	}
+	return result;
+}
+
+function selectedFreeModels(catalog: Pick<ModelCatalog, "free">, selection: BudgetSelection): ModelOption[] {
+	const free: ModelOption[] = [];
+	if (selection.includeOpencodeGoFree === true) {
+		free.push(...catalog.free.opencodeGo);
+	}
+	if (selection.includeOpencodeFree === true) {
+		free.push(...catalog.free.opencode);
+	}
+	return free;
+}
+
 /**
  * Resolve the selected paid model and return it plus every more cost-effective
  * paid model (lower ranks), followed by any selected free-model groups.
@@ -17,14 +41,7 @@ export function selectModelsForBudget(
 	catalog: Pick<ModelCatalog, "paid" | "free">,
 	selection: BudgetSelection,
 ): ModelOption[] {
-	const free: ModelOption[] = [];
-	if (selection.includeOpencodeGoFree === true) {
-		free.push(...catalog.free.opencodeGo);
-	}
-	if (selection.includeOpencodeFree === true) {
-		free.push(...catalog.free.opencode);
-	}
-
+	const free = selectedFreeModels(catalog, selection);
 	const wantsFreeOnly = selection.selectedModel === FREE_MODEL_SELECTION;
 	let paid: ModelOption[] = [];
 	if (!wantsFreeOnly) {
@@ -34,65 +51,46 @@ export function selectModelsForBudget(
 		}
 		paid = catalog.paid.slice(0, selectedIndex + 1);
 	}
-
-	const seen = new Set<string>();
-	const result: ModelOption[] = [];
-	for (const model of [...paid, ...free]) {
-		if (seen.has(model.ref)) {
-			continue;
-		}
-		seen.add(model.ref);
-		result.push(model);
-	}
-	return result;
+	return uniqueModels([...paid, ...free]);
 }
 
 /**
- * Pick the model that handles the config-generation request.
- * cheapest-paid: the most cost-effective paid model in the selection (rank 1).
- * selected: the paid model the user picked as the price point.
+ * Build an ordered list of models to try for generation. The prompt budget is
+ * selected separately by {@link selectModelsForBudget}; this list controls
+ * which model is attempted first and which ones are fallbacks.
+ *
+ * - cheapest-paid: prefer selected free models, then paid models from most
+ *   cost-effective to the selected price point.
+ * - selected: prefer the selected paid model, then selected free models, then
+ *   remaining paid models in the budget as fallbacks.
+ * - free-only: selected free models only.
  */
-export function chooseGeneratorModel(
-	paidModels: readonly ModelOption[],
-	selectedModel: ModelOption,
-	strategy: GeneratorModelStrategy,
-): ModelOption {
-	if (strategy === "selected") {
-		return selectedModel;
-	}
-	return paidModels[0] ?? selectedModel;
-}
-
 export function buildGeneratorCandidates(
 	catalog: Pick<ModelCatalog, "paid" | "free">,
 	selection: BudgetSelection,
+	strategy: GeneratorModelStrategy = "cheapest-paid",
 ): ModelOption[] {
-	const free: ModelOption[] = [];
-	if (selection.includeOpencodeGoFree === true) {
-		free.push(...catalog.free.opencodeGo);
-	}
-	if (selection.includeOpencodeFree === true) {
-		free.push(...catalog.free.opencode);
-	}
-
+	const free = selectedFreeModels(catalog, selection);
 	const wantsFreeOnly = selection.selectedModel === FREE_MODEL_SELECTION;
-	let paid: ModelOption[] = [];
-	if (!wantsFreeOnly) {
-		const selectedIndex = catalog.paid.findIndex((model) => model.ref === selection.selectedModel);
-		if (selectedIndex !== -1) {
-			paid = catalog.paid.slice(0, selectedIndex + 1);
-		}
+	if (wantsFreeOnly) {
+		return uniqueModels(free);
 	}
 
-	const seen = new Set<string>();
-	const result: ModelOption[] = [];
-	// Free first, then paid cheapest -> selected/most expensive within budget.
-	for (const model of [...free, ...paid]) {
-		if (seen.has(model.ref)) {
-			continue;
-		}
-		seen.add(model.ref);
-		result.push(model);
+	const selectedIndex = catalog.paid.findIndex((model) => model.ref === selection.selectedModel);
+	if (selectedIndex === -1) {
+		return [];
 	}
-	return result;
+
+	const paidBudget = catalog.paid.slice(0, selectedIndex + 1);
+	const selected = paidBudget[selectedIndex];
+	if (!selected) {
+		return uniqueModels([...free, ...paidBudget]);
+	}
+
+	if (strategy === "selected") {
+		const remainingPaid = paidBudget.filter((model) => model.ref !== selected.ref);
+		return uniqueModels([selected, ...free, ...remainingPaid]);
+	}
+
+	return uniqueModels([...free, ...paidBudget]);
 }

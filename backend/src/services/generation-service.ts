@@ -109,7 +109,7 @@ export class GenerationService {
 			selectedModel: request.selectedModel,
 			includeOpencodeGoFree: request.includeOpencodeGoFree === true,
 			includeOpencodeFree: request.includeOpencodeFree === true,
-		});
+		}, this.options.config.generatorModelStrategy);
 		if (generatorCandidates.length === 0) {
 			throw new AppError(422, "MODEL_NOT_IN_CATALOG", "No generator model was available for the selected budget.");
 		}

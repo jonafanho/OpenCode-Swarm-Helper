@@ -1,5 +1,5 @@
 import fs from "node:fs/promises";
-import type {CommandResult, ConfigContentResponse, ConfigResetResponse, ConfigSaveResponse, ConfigValidationResult, SnapshotDetail} from "@opencode-swarm-helper/shared";
+import type {ConfigContentResponse, ConfigResetResponse, ConfigSaveResponse, ConfigValidationResult, SnapshotDetail} from "@opencode-swarm-helper/shared";
 import type {AppConfig} from "../config.js";
 import {AppError} from "../errors.js";
 import type {CommandRunner} from "../lib/command-runner.js";
@@ -167,10 +167,5 @@ export class ConfigService {
 
 	readSnapshot(name: string): Promise<SnapshotDetail> {
 		return this.snapshots.read(name);
-	}
-
-	/** Exposed for routes/tests that want to reason about restart behavior. */
-	async restartOpencode(): Promise<CommandResult> {
-		return this.system.restartOpencode();
 	}
 }

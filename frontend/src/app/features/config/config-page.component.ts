@@ -73,8 +73,6 @@ export class ConfigPageComponent implements OnInit {
 					this.editorContent.set(config.content ?? "");
 					this.validation.set(config.validation);
 				}
-				this.lastSave.set(null);
-				this.lastReset.set(null);
 				this.loading.set(false);
 			},
 			error: (error: unknown) => {
