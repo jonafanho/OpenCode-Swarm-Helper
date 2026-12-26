@@ -1,0 +1,188 @@
+<div class="flex flex-column gap-4">
+	<div class="flex align-items-start justify-content-between gap-3 flex-wrap">
+		<div>
+			<h1 class="m-0 text-3xl">{{ 'updates.title' | transloco }}</h1>
+			<p class="mt-2 mb-0 text-color-secondary">{{ 'updates.subtitle' | transloco }}</p>
+		</div>
+		<div class="flex gap-2 flex-wrap">
+			<p-button
+				[label]="'updates.checkNow' | transloco"
+				icon="pi pi-refresh"
+				[text]="true"
+				(onClick)="check()"
+				[loading]="checking()"
+				[disabled]="loading() || applying()"
+			/>
+			<p-button
+				[label]="'updates.apply' | transloco"
+				icon="pi pi-download"
+				(onClick)="confirmApply()"
+				[loading]="applying()"
+				[disabled]="loading() || checking()"
+				[severity]="hasUpdates() ? 'warn' : 'primary'"
+			/>
+		</div>
+	</div>
+
+	@if (pageError()) {
+		<p-message severity="error" [text]="pageError()!" styleClass="w-full"/>
+	}
+
+	<p-card>
+		<div class="grid">
+			<div class="col-12 md:col-3">
+				<div class="text-sm text-color-secondary mb-1">{{ 'updates.lastChecked' | transloco }}</div>
+				<div>{{ (currentResult()?.checkedAt | date:'medium') || ('common.never' | transloco) }}</div>
+			</div>
+			<div class="col-12 md:col-3">
+				<div class="text-sm text-color-secondary mb-1">{{ 'updates.pollingInterval' | transloco }}</div>
+				<div>{{ status() ? ('updates.intervalMinutes' | transloco:{minutes: (status()!.intervalMs / 60000)}) : ('common.notAvailable' | transloco) }}</div>
+			</div>
+			<div class="col-12 md:col-3">
+				<div class="text-sm text-color-secondary mb-1">{{ 'updates.lastApplied' | transloco }}</div>
+				<div>{{ (status()?.lastAppliedAt | date:'medium') || ('common.never' | transloco) }}</div>
+			</div>
+			<div class="col-12 md:col-3">
+				<div class="text-sm text-color-secondary mb-1">{{ 'updates.updatesAvailable' | transloco }}</div>
+				@if (currentResult()) {
+					<p-tag
+						[value]="((currentResult()!.hasUpdates ? 'status.updateAvailable' : 'status.upToDate') | transloco)"
+						[severity]="currentResult()!.hasUpdates ? 'warn' : 'success'"
+					/>
+				} @else {
+					<span class="text-color-secondary">{{ 'common.notAvailable' | transloco }}</span>
+				}
+			</div>
+		</div>
+		<div class="text-sm text-color-secondary mt-2">{{ 'updates.nextPollNote' | transloco }}</div>
+	</p-card>
+
+	@if (!currentResult() && loading()) {
+		<p-message severity="info" [text]="'updates.statusLoading' | transloco" styleClass="w-full"/>
+	}
+
+	@if (currentResult()) {
+		<div class="grid">
+			<div class="col-12 lg:col-6">
+				<p-card>
+					<ng-template pTemplate="header">
+						<div class="px-3 pt-3 flex align-items-center justify-content-between gap-2">
+							<div class="text-xl font-semibold">{{ 'updates.opencodeTitle' | transloco }}</div>
+							<p-tag
+								[value]="((currentResult()!.opencode.updateAvailable ? 'status.updateAvailable' : 'status.upToDate') | transloco)"
+								[severity]="currentResult()!.opencode.updateAvailable ? 'warn' : 'success'"
+							/>
+						</div>
+					</ng-template>
+					<div class="flex flex-column gap-3">
+						<div>
+							<div class="text-sm text-color-secondary mb-1">{{ 'updates.currentVersion' | transloco }}</div>
+							<div class="monospace">{{ currentResult()!.opencode.currentVersion || ('common.notAvailable' | transloco) }}</div>
+						</div>
+						<div>
+							<div class="text-sm text-color-secondary mb-1">{{ 'updates.latestVersion' | transloco }}</div>
+							<div class="monospace">{{ currentResult()!.opencode.latestVersion || ('common.notAvailable' | transloco) }}</div>
+						</div>
+						<div>
+							<div class="text-sm text-color-secondary mb-1">{{ 'updates.releasePublishedAt' | transloco }}</div>
+							<div>{{ (currentResult()!.opencode.releasePublishedAt | date:'medium') || ('common.notAvailable' | transloco) }}</div>
+						</div>
+						<div>
+							<div class="text-sm text-color-secondary mb-1">{{ 'updates.releaseUrl' | transloco }}</div>
+							@if (currentResult()!.opencode.releaseUrl) {
+								<a [href]="currentResult()!.opencode.releaseUrl!" target="_blank" rel="noopener noreferrer" class="text-primary">
+									{{ currentResult()!.opencode.releaseUrl }}
+								</a>
+							} @else {
+								<div>{{ 'common.notAvailable' | transloco }}</div>
+							}
+						</div>
+					</div>
+				</p-card>
+			</div>
+
+			<div class="col-12 lg:col-6">
+				<p-card>
+					<ng-template pTemplate="header">
+						<div class="px-3 pt-3 flex align-items-center justify-content-between gap-2">
+							<div class="text-xl font-semibold">{{ 'updates.pluginTitle' | transloco }}</div>
+							<p-tag
+								[value]="((currentResult()!.plugin.updateAvailable ? 'status.updateAvailable' : 'status.upToDate') | transloco)"
+								[severity]="currentResult()!.plugin.updateAvailable ? 'warn' : 'success'"
+							/>
+						</div>
+					</ng-template>
+					<div class="flex flex-column gap-3">
+						<div>
+							<div class="text-sm text-color-secondary mb-1">{{ 'updates.pluginName' | transloco }}</div>
+							<div class="monospace">{{ currentResult()!.plugin.name }}</div>
+						</div>
+						<div>
+							<div class="text-sm text-color-secondary mb-1">{{ 'updates.currentVersion' | transloco }}</div>
+							<div class="monospace">{{ currentResult()!.plugin.currentVersion || ('common.notAvailable' | transloco) }}</div>
+						</div>
+						<div>
+							<div class="text-sm text-color-secondary mb-1">{{ 'updates.latestVersion' | transloco }}</div>
+							<div class="monospace">{{ currentResult()!.plugin.latestVersion || ('common.notAvailable' | transloco) }}</div>
+						</div>
+						<div>
+							<div class="text-sm text-color-secondary mb-1">{{ 'updates.pluginCheckOutput' | transloco }}</div>
+							<pre class="command-output">{{ currentResult()!.plugin.output || ('command.noOutput' | transloco) }}</pre>
+						</div>
+					</div>
+				</p-card>
+			</div>
+		</div>
+
+		<p-card>
+			<ng-template pTemplate="header">
+				<div class="px-3 pt-3">
+					<div class="text-xl font-semibold">{{ 'updates.errorsTitle' | transloco }}</div>
+				</div>
+			</ng-template>
+			@if (currentResult()!.errors.length === 0) {
+				<p class="m-0 text-color-secondary">{{ 'updates.noErrors' | transloco }}</p>
+			} @else {
+				<div class="flex flex-column gap-2">
+					@for (err of currentResult()!.errors; track err) {
+						<p-message severity="warn" [text]="err" styleClass="w-full"/>
+					}
+				</div>
+			}
+		</p-card>
+	}
+
+	@if (lastApply()) {
+		<p-card>
+			<ng-template pTemplate="header">
+				<div class="px-3 pt-3 flex align-items-center justify-content-between gap-2 flex-wrap">
+					<div class="text-xl font-semibold">{{ 'updates.resultTitle' | transloco }}</div>
+					<p-tag
+						[value]="((lastApply()!.ok ? 'status.success' : 'status.failed') | transloco)"
+						[severity]="lastApply()!.ok ? 'success' : 'danger'"
+					/>
+				</div>
+			</ng-template>
+
+			<div class="flex flex-column gap-3">
+				<div>
+					<div class="text-sm text-color-secondary mb-1">{{ 'updates.resultMessage' | transloco }}</div>
+					<div>{{ lastApply()!.message }}</div>
+				</div>
+
+				<div>
+					<div class="text-sm text-color-secondary mb-2">{{ 'updates.resultSteps' | transloco }}</div>
+					@if (lastApply()!.steps.length === 0) {
+						<p class="m-0 text-color-secondary">{{ 'updates.resultNoSteps' | transloco }}</p>
+					} @else {
+						<div class="flex flex-column gap-3">
+							@for (step of lastApply()!.steps; track step.startedAt + step.display) {
+								<app-command-result [result]="step"/>
+							}
+						</div>
+					}
+				</div>
+			</div>
+		</p-card>
+	}
+</div>

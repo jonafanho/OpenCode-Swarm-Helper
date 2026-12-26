@@ -1,0 +1,53 @@
+<div class="border-1 surface-border border-round p-3 surface-card">
+	<div class="flex align-items-center justify-content-between gap-3 flex-wrap mb-3">
+		<div class="flex align-items-center gap-2 flex-wrap">
+			<span class="font-semibold">{{ label() || ('command.title' | transloco) }}</span>
+			<p-tag
+				[value]="(result().ok ? 'status.success' : 'status.failed') | transloco"
+				[severity]="result().ok ? 'success' : 'danger'"
+				[icon]="result().ok ? 'pi pi-check' : 'pi pi-times'"
+			/>
+			@if (result().timedOut) {
+				<p-tag [value]="'command.timedOut' | transloco" severity="warn" icon="pi pi-clock"/>
+			}
+		</div>
+		<span class="text-sm text-color-secondary">{{ result().finishedAt | date:'medium' }}</span>
+	</div>
+
+	<div class="grid">
+		<div class="col-12 md:col-6">
+			<div class="text-sm text-color-secondary mb-1">{{ 'command.command' | transloco }}</div>
+			<pre class="command-output">{{ result().display }}</pre>
+		</div>
+		<div class="col-12 md:col-6">
+			<div class="flex gap-3 flex-wrap text-sm">
+				<div>
+					<span class="text-color-secondary">{{ 'command.exitCode' | transloco }}:</span>
+					<span class="ml-1 font-medium">{{ result().exitCode ?? ('common.notAvailable' | transloco) }}</span>
+				</div>
+				<div>
+					<span class="text-color-secondary">{{ 'command.duration' | transloco }}:</span>
+					<span class="ml-1 font-medium">{{ 'command.durationValue' | transloco:{duration: result().durationMs} }}</span>
+				</div>
+			</div>
+		</div>
+	</div>
+
+	@if (result().error) {
+		<div class="mt-3">
+			<div class="text-sm text-color-secondary mb-1">{{ 'command.error' | transloco }}</div>
+			<pre class="command-output">{{ result().error }}</pre>
+		</div>
+	}
+
+	<div class="grid mt-2">
+		<div class="col-12 lg:col-6">
+			<div class="text-sm text-color-secondary mb-1">{{ 'command.stdout' | transloco }}</div>
+			<pre class="command-output">{{ result().stdout || ('command.noOutput' | transloco) }}</pre>
+		</div>
+		<div class="col-12 lg:col-6">
+			<div class="text-sm text-color-secondary mb-1">{{ 'command.stderr' | transloco }}</div>
+			<pre class="command-output">{{ result().stderr || ('command.noOutput' | transloco) }}</pre>
+		</div>
+	</div>
+</div>

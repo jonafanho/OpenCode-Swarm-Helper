@@ -1,0 +1,235 @@
+<div class="flex flex-column gap-4">
+	<div class="flex align-items-start justify-content-between gap-3 flex-wrap">
+		<div>
+			<h1 class="m-0 text-3xl">{{ 'config.title' | transloco }}</h1>
+			<p class="mt-2 mb-0 text-color-secondary">{{ 'config.subtitle' | transloco }}</p>
+		</div>
+		<div class="flex gap-2 flex-wrap">
+			<p-button
+				[label]="'config.refresh' | transloco"
+				icon="pi pi-refresh"
+				[text]="true"
+				(onClick)="load()"
+				[loading]="loading()"
+				[disabled]="saving() || validating() || resetting()"
+			/>
+		</div>
+	</div>
+
+	@if (pageError()) {
+		<p-message severity="error" [text]="pageError()!" styleClass="w-full"/>
+	}
+
+	<p-card>
+		<div class="grid">
+			<div class="col-12 md:col-4">
+				<div class="text-sm text-color-secondary mb-1">{{ 'config.fileLabel' | transloco }}</div>
+				<div class="font-medium monospace text-sm">{{ config()?.path || ('common.notAvailable' | transloco) }}</div>
+			</div>
+			<div class="col-12 md:col-2">
+				<div class="text-sm text-color-secondary mb-1">{{ 'config.fileExists' | transloco }}</div>
+				<p-tag
+					[value]="((hasConfig() ? 'status.exists' : 'status.missing') | transloco)"
+					[severity]="hasConfig() ? 'success' : 'warn'"
+				/>
+			</div>
+			<div class="col-12 md:col-3">
+				<div class="text-sm text-color-secondary mb-1">{{ 'config.modifiedAt' | transloco }}</div>
+				<div>{{ (config()?.modifiedAt | date:'medium') || ('common.never' | transloco) }}</div>
+			</div>
+			<div class="col-12 md:col-3">
+				<div class="text-sm text-color-secondary mb-1">{{ 'config.snapshots' | transloco }}</div>
+				<div>{{ snapshots().length }}</div>
+			</div>
+		</div>
+	</p-card>
+
+	<div class="grid">
+		<div class="col-12 xl:col-8">
+			<p-card>
+				<ng-template pTemplate="header">
+					<div class="px-3 pt-3">
+						<div class="text-xl font-semibold">{{ 'config.editorTitle' | transloco }}</div>
+						<div class="text-sm text-color-secondary mt-1">{{ 'config.editorHint' | transloco }}</div>
+					</div>
+				</ng-template>
+
+				@if (!hasConfig() && !loading()) {
+					<p-message severity="info" [text]="'config.editorMissingHint' | transloco" styleClass="w-full mb-3"/>
+				}
+
+				<textarea
+					pTextarea
+					[ngModel]="editorContent()"
+					(ngModelChange)="onEditorChange($event)"
+					[autoResize]="false"
+					rows="24"
+					class="config-editor-textarea w-full"
+					[placeholder]="'config.editorPlaceholder' | transloco"
+					[attr.aria-label]="'config.editorAriaLabel' | transloco"
+					spellcheck="false"
+				></textarea>
+
+				<div class="flex gap-2 flex-wrap mt-3">
+					<p-button
+						[label]="'config.validate' | transloco"
+						icon="pi pi-check-circle"
+						severity="secondary"
+						(onClick)="validate()"
+						[loading]="validating()"
+						[disabled]="loading() || saving() || resetting()"
+					/>
+					<p-button
+						[label]="'config.save' | transloco"
+						icon="pi pi-save"
+						(onClick)="save()"
+						[loading]="saving()"
+						[disabled]="loading() || validating() || resetting()"
+					/>
+					<p-button
+						[label]="'config.reset' | transloco"
+						icon="pi pi-exclamation-triangle"
+						severity="danger"
+						[outlined]="true"
+						(onClick)="confirmReset()"
+						[loading]="resetting()"
+						[disabled]="loading() || validating() || saving()"
+					/>
+				</div>
+			</p-card>
+		</div>
+
+		<div class="col-12 xl:col-4">
+			<p-card>
+				<ng-template pTemplate="header">
+					<div class="px-3 pt-3">
+						<div class="text-xl font-semibold">{{ 'config.snapshotsTitle' | transloco }}</div>
+						<div class="text-sm text-color-secondary mt-1">{{ 'config.snapshotsDescription' | transloco }}</div>
+					</div>
+				</ng-template>
+
+				@if (snapshots().length === 0) {
+					<p class="m-0 text-color-secondary">{{ 'config.snapshotsEmpty' | transloco }}</p>
+				} @else {
+					<p-table [value]="snapshots()" [size]="'small'" [stripedRows]="true">
+						<ng-template pTemplate="header">
+							<tr>
+								<th>{{ 'config.fileLabel' | transloco }}</th>
+								<th>{{ 'common.details' | transloco }}</th>
+								<th>{{ 'common.actions' | transloco }}</th>
+							</tr>
+						</ng-template>
+						<ng-template pTemplate="body" let-snapshot>
+							<tr>
+								<td class="monospace text-sm white-space-nowrap">{{ snapshot.name }}</td>
+								<td class="text-sm">
+									<div>{{ snapshot.modifiedAt | date:'medium' }}</div>
+									<div class="text-color-secondary">{{ 'config.snapshotSize' | transloco:{size: snapshot.size} }}</div>
+								</td>
+								<td>
+									<p-button
+										[label]="'config.snapshotView' | transloco"
+										icon="pi pi-eye"
+										[text]="true"
+										size="small"
+										(onClick)="viewSnapshot(snapshot.name)"
+										[loading]="snapshotLoading()"
+									/>
+								</td>
+							</tr>
+						</ng-template>
+					</p-table>
+				}
+			</p-card>
+		</div>
+	</div>
+
+	<p-card>
+		<ng-template pTemplate="header">
+			<div class="px-3 pt-3 flex align-items-center justify-content-between gap-2 flex-wrap">
+				<div class="text-xl font-semibold">{{ 'validation.title' | transloco }}</div>
+				@if (validation()) {
+					<p-tag
+						[value]="((validation()!.valid ? 'status.valid' : 'status.invalid') | transloco)"
+						[severity]="validation()!.valid ? 'success' : 'danger'"
+						[icon]="validation()!.valid ? 'pi pi-check' : 'pi pi-times'"
+					/>
+				}
+			</div>
+		</ng-template>
+
+		@if (!validation()) {
+			<p class="m-0 text-color-secondary">{{ 'common.notAvailable' | transloco }}</p>
+		} @else {
+			<div class="grid mb-2">
+				<div class="col-12 md:col-4">
+					<div class="text-sm text-color-secondary mb-1">{{ 'validation.checkedAt' | transloco }}</div>
+					<div>{{ validation()!.checkedAt | date:'medium' }}</div>
+				</div>
+				<div class="col-12 md:col-4">
+					<div class="text-sm text-color-secondary mb-1">{{ 'validation.schemaFetchedAt' | transloco }}</div>
+					<div>{{ (validation()!.schemaFetchedAt | date:'medium') || ('common.notAvailable' | transloco) }}</div>
+				</div>
+				<div class="col-12 md:col-4">
+					<div class="text-sm text-color-secondary mb-1">{{ 'validation.modelsFetchedAt' | transloco }}</div>
+					<div>{{ (validation()!.modelsFetchedAt | date:'medium') || ('common.notAvailable' | transloco) }}</div>
+				</div>
+			</div>
+
+			@if (validation()!.valid) {
+				<p-message severity="success" [text]="'validation.validDescription' | transloco" styleClass="w-full"/>
+			} @else {
+				<p-message severity="error" [text]="'validation.invalidDescription' | transloco" styleClass="w-full mb-3"/>
+				<p-table [value]="validationIssues()" [size]="'small'" [stripedRows]="true">
+					<ng-template pTemplate="header">
+						<tr>
+							<th>{{ 'validation.issueSource' | transloco }}</th>
+							<th>{{ 'validation.issuePath' | transloco }}</th>
+							<th>{{ 'validation.issueMessage' | transloco }}</th>
+						</tr>
+					</ng-template>
+					<ng-template pTemplate="body" let-issue>
+						<tr>
+							<td>
+								<p-tag [value]="('validation.source.' + issue.source) | transloco" [severity]="issueSeverity(issue)"/>
+							</td>
+							<td class="monospace text-sm">{{ issue.path || ('common.notAvailable' | transloco) }}</td>
+							<td>{{ issue.message }}</td>
+						</tr>
+					</ng-template>
+				</p-table>
+			}
+		}
+	</p-card>
+
+	@if (lastSave()) {
+		<div class="flex flex-column gap-3">
+			<h2 class="m-0 text-xl">{{ 'config.lastSaved' | transloco }}</h2>
+			<app-command-result [result]="lastSave()!.restart" [label]="'config.lastRestart' | transloco"/>
+		</div>
+	}
+
+	@if (lastReset()) {
+		<div class="flex flex-column gap-3">
+			<h2 class="m-0 text-xl">{{ 'config.reset' | transloco }}</h2>
+			<app-command-result [result]="lastReset()!.install" [label]="'config.resetInstall' | transloco"/>
+			<app-command-result [result]="lastReset()!.restart" [label]="'config.resetRestart' | transloco"/>
+		</div>
+	}
+</div>
+
+<p-dialog
+	[visible]="snapshotDialogVisible()"
+	(visibleChange)="snapshotDialogVisible.set($event)"
+	[modal]="true"
+	[dismissableMask]="true"
+	[style]="{width: 'min(72rem, 95vw)'}"
+	[header]="'config.snapshotDialogTitle' | transloco:{name: selectedSnapshot()?.info?.name || ''}"
+>
+	@if (selectedSnapshot()) {
+		<div class="text-sm text-color-secondary mb-2">
+			{{ selectedSnapshot()!.info.modifiedAt | date:'medium' }} · {{ 'config.snapshotSize' | transloco:{size: selectedSnapshot()!.info.size} }}
+		</div>
+		<pre class="command-output">{{ selectedSnapshot()!.content }}</pre>
+	}
+</p-dialog>

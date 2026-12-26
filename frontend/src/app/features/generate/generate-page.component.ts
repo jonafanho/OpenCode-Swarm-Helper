@@ -1,0 +1,187 @@
+import {DatePipe} from "@angular/common";
+import {Component, computed, inject, OnInit, signal} from "@angular/core";
+import {FormsModule} from "@angular/forms";
+import {Router} from "@angular/router";
+import type {GenerateConfigResponse, ModelCatalogResponse, ModelOption} from "@opencode-swarm-helper/shared";
+import {selectModelsForBudget} from "@opencode-swarm-helper/shared";
+import {TranslocoPipe, TranslocoService} from "@jsverse/transloco";
+import {MessageService, PrimeTemplate} from "primeng/api";
+import {Button} from "primeng/button";
+import {Card} from "primeng/card";
+import {Checkbox} from "primeng/checkbox";
+import {Message} from "primeng/message";
+import {RadioButton} from "primeng/radiobutton";
+import {TableModule} from "primeng/table";
+import {Tag} from "primeng/tag";
+import {ApiService} from "../../core/api/api.service";
+import {errorCodeTranslationKey, toAppApiError} from "../../core/api/api-error";
+import {DraftConfigService} from "../../core/state/draft-config.service";
+
+@Component({
+	selector: "app-generate-page",
+	imports: [DatePipe, FormsModule, TranslocoPipe, Button, Card, Checkbox, Message, RadioButton, TableModule, Tag, PrimeTemplate],
+	templateUrl: "./generate-page.component.html",
+})
+export class GeneratePageComponent implements OnInit {
+	private readonly api = inject(ApiService);
+	private readonly translate = inject(TranslocoService);
+	private readonly messages = inject(MessageService);
+	private readonly router = inject(Router);
+	private readonly draft = inject(DraftConfigService);
+
+	readonly loadingCatalog = signal(false);
+	readonly generating = signal(false);
+	readonly catalog = signal<ModelCatalogResponse | null>(null);
+	readonly selectedModel = signal<string | null>(null);
+	readonly includeOpencodeGoFree = signal(false);
+	readonly includeOpencodeFree = signal(false);
+	readonly result = signal<GenerateConfigResponse | null>(null);
+	readonly pageError = signal<string | null>(null);
+
+	readonly paidModels = computed(() => this.catalog()?.paid ?? []);
+	readonly freeGroups = computed(() => this.catalog()?.free ?? {opencodeGo: [], opencode: [], other: []});
+	readonly selectedPaidModel = computed(() => this.paidModels().find((model) => model.ref === this.selectedModel()) ?? null);
+
+	readonly budgetModels = computed(() => {
+		const catalog = this.catalog();
+		const selectedModel = this.selectedModel();
+		if (!catalog || !selectedModel) {
+			return [] as ModelOption[];
+		}
+		return selectModelsForBudget(catalog, {
+			selectedModel,
+			includeOpencodeGoFree: this.includeOpencodeGoFree(),
+			includeOpencodeFree: this.includeOpencodeFree(),
+		});
+	});
+
+	readonly budgetPaidCount = computed(() => this.budgetModels().filter((model) => !model.isFree).length);
+	readonly budgetFreeCount = computed(() => this.budgetModels().filter((model) => model.isFree).length);
+
+	ngOnInit(): void {
+		this.loadCatalog(false);
+	}
+
+	loadCatalog(refresh: boolean): void {
+		this.loadingCatalog.set(true);
+		this.pageError.set(null);
+		this.api.getModels(refresh).subscribe({
+			next: (catalog) => {
+				this.catalog.set(catalog);
+				const current = this.selectedModel();
+				if (current && !catalog.paid.some((model) => model.ref === current)) {
+					this.selectedModel.set(null);
+				}
+				this.loadingCatalog.set(false);
+			},
+			error: (error: unknown) => {
+				this.loadingCatalog.set(false);
+				this.pageError.set(this.describeError(error));
+				this.messages.add({
+					severity: "error",
+					summary: this.translate.translate("generate.catalogLoadFailed"),
+					detail: this.describeError(error),
+				});
+			},
+		});
+	}
+
+	selectModel(ref: string): void {
+		this.selectedModel.set(ref);
+	}
+
+	generate(): void {
+		const selectedModel = this.selectedModel();
+		if (!selectedModel) {
+			this.messages.add({
+				severity: "warn",
+				summary: this.translate.translate("generate.needSelection"),
+				detail: this.translate.translate("generate.selectionEmpty"),
+			});
+			return;
+		}
+
+		this.generating.set(true);
+		this.pageError.set(null);
+		this.api.generateConfig({
+			selectedModel,
+			includeOpencodeGoFree: this.includeOpencodeGoFree(),
+			includeOpencodeFree: this.includeOpencodeFree(),
+		}).subscribe({
+			next: (result) => {
+				this.result.set(result);
+				this.generating.set(false);
+				this.messages.add({
+					severity: result.validation.valid ? "success" : "warn",
+					summary: this.translate.translate(result.validation.valid ? "generate.resultValid" : "generate.resultInvalid"),
+					detail: result.generatorModel.ref,
+				});
+			},
+			error: (error: unknown) => {
+				this.generating.set(false);
+				const detail = this.describeError(error);
+				this.pageError.set(detail);
+				this.messages.add({
+					severity: "error",
+					summary: this.translate.translate("generate.generationFailed"),
+					detail,
+				});
+			},
+		});
+	}
+
+	loadIntoEditor(): void {
+		const result = this.result();
+		if (!result) {
+			return;
+		}
+		this.draft.set(result.content);
+		void this.router.navigateByUrl("/config");
+	}
+
+	async copyJson(): Promise<void> {
+		const result = this.result();
+		if (!result) {
+			return;
+		}
+		try {
+			await navigator.clipboard.writeText(result.content);
+			this.messages.add({severity: "success", summary: this.translate.translate("common.copied"), detail: ""});
+		} catch {
+			this.messages.add({severity: "warn", summary: this.translate.translate("common.copyFailed"), detail: ""});
+		}
+	}
+
+	formatUsd(value: number | null): string {
+		if (value === null || !Number.isFinite(value)) {
+			return this.translate.translate("common.notAvailable");
+		}
+		return this.translate.translate("generate.priceUsd", {amount: this.formatNumber(value, 4)});
+	}
+
+	formatScore(value: number): string {
+		if (!Number.isFinite(value) || value <= 0) {
+			return this.translate.translate("common.notAvailable");
+		}
+		return this.formatNumber(value, 2);
+	}
+
+	formatContext(tokens: number): string {
+		if (!Number.isFinite(tokens) || tokens <= 0) {
+			return this.translate.translate("common.notAvailable");
+		}
+		return this.translate.translate("generate.contextTokens", {tokens: new Intl.NumberFormat("en-US").format(tokens)});
+	}
+
+	private formatNumber(value: number, maxFractionDigits: number): string {
+		return new Intl.NumberFormat("en-US", {minimumFractionDigits: 0, maximumFractionDigits: maxFractionDigits}).format(value);
+	}
+
+	private describeError(error: unknown): string {
+		const appError = toAppApiError(error);
+		const key = errorCodeTranslationKey(appError.code);
+		const translated = this.translate.translate(key);
+		const codeText = translated === key ? this.translate.translate("errorCodes.UNKNOWN") : translated;
+		return `${codeText} (${appError.code})`;
+	}
+}

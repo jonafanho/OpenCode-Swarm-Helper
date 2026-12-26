@@ -1,6 +1,6 @@
 # OpenCode Swarm Helper
 
-Backend service for managing an [OpenCode](https://opencode.ai) + `opencode-swarm` installation from a web dashboard. The Angular dashboard is planned for `frontend/`; this repository currently contains the backend, the shared TypeScript package the dashboard will consume, and deployment samples.
+Backend service for managing an [OpenCode](https://opencode.ai) + `opencode-swarm` installation from a web dashboard. The repository contains the Fastify backend, the shared TypeScript package, and an Angular/PrimeNG dashboard served by the backend.
 
 ## Repository layout
 
@@ -8,8 +8,8 @@ Backend service for managing an [OpenCode](https://opencode.ai) + `opencode-swar
 |-------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | `shared/`   | `@opencode-swarm-helper/shared`: API request/response types, model pricing and ranking, budget model selection, semver comparison helpers. Node-free so Angular can import it directly. |
 | `backend/`  | Fastify (v5) HTTP API, OpenCode HTTP client, schema/model validation, config service, generation service, update checker, and tests.                                                    |
+| `frontend/` | Angular 21 + PrimeNG dashboard (Config, Generate, Updates). Build output is `frontend/dist/browser`, which the backend serves with SPA fallback.                                        |
 | `deploy/`   | Sample systemd unit and sudoers drop-in for the Linux host.                                                                                                                             |
-| `frontend/` | Not implemented yet. When an Angular build exists at `frontend/dist/browser` (or `FRONTEND_DIST_DIR`) it is served with SPA fallback to `index.html`.                                   |
 
 ## Requirements
 
@@ -26,10 +26,18 @@ npm run build
 npm run start:backend   # or: node backend/dist/server.js
 ```
 
-For a watch-mode dev server:
+For watch-mode dev servers:
 
 ```bash
-npm run dev:backend
+npm run dev:backend    # Fastify backend on 127.0.0.1:3000
+npm run dev:frontend   # Angular dev server (configure API proxy/origin as needed)
+```
+
+Useful frontend commands:
+
+```bash
+npm run build:frontend
+npm run typecheck
 ```
 
 The server loads `.env` from the current working directory first, then from the repository root; real process environment variables always win. It binds to `127.0.0.1:3000` by default.
@@ -79,7 +87,7 @@ so the sudoers rule must allow exactly that command for the service user, or set
 sudo -n systemctl restart opencode
 ```
 
-The Angular build, once available, should be deployed to `<repo>/frontend/dist/browser` or pointed at with `FRONTEND_DIST_DIR`. The backend serves it on `/` and falls back to `index.html` for non-API GET routes; `/api/*` stays JSON.
+The Angular build is served from `<repo>/frontend/dist/browser` by default (or `FRONTEND_DIST_DIR`). The backend serves it on `/` and falls back to `index.html` for non-API GET routes; `/api/*` stays JSON.
 
 If the service is exposed beyond loopback, terminate TLS at a reverse proxy and keep dashboard auth enabled. The app is same-origin and does not send CORS headers.
 

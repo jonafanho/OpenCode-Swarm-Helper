@@ -1,0 +1,41 @@
+﻿<p-toast position="top-right"/>
+<p-confirm-dialog/>
+
+<div class="min-h-screen flex flex-column">
+	<p-toolbar styleClass="border-noround border-x-none border-top-none surface-card px-3 md:px-4">
+		<ng-template pTemplate="start">
+			<div class="flex align-items-center gap-2">
+				<i class="pi pi-sitemap text-primary text-2xl" aria-hidden="true"></i>
+				<div class="flex flex-column">
+					<span class="text-lg font-semibold line-height-2">{{ 'app.title' | transloco }}</span>
+					<span class="text-sm text-color-secondary hidden md:block">{{ 'app.subtitle' | transloco }}</span>
+				</div>
+			</div>
+		</ng-template>
+	</p-toolbar>
+
+	<div class="surface-card border-bottom-1 surface-border px-2 md:px-3">
+		<p-tabs [value]="activeTab()" (valueChange)="onTabChange($event)">
+			<p-tablist>
+				<p-tab value="/config">
+					<i class="pi pi-cog mr-2" aria-hidden="true"></i>
+					<span>{{ 'nav.config' | transloco }}</span>
+				</p-tab>
+				<p-tab value="/generate">
+					<i class="pi pi-sparkles mr-2" aria-hidden="true"></i>
+					<span>{{ 'nav.generate' | transloco }}</span>
+				</p-tab>
+				<p-tab value="/updates">
+					<i class="pi pi-download mr-2" aria-hidden="true"></i>
+					<span>{{ 'nav.updates' | transloco }}</span>
+				</p-tab>
+			</p-tablist>
+		</p-tabs>
+	</div>
+
+	<main class="flex-1">
+		<div class="app-shell-content">
+			<router-outlet/>
+		</div>
+	</main>
+</div>

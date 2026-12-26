@@ -6,13 +6,17 @@
 	"description": "Backend and dashboard for managing OpenCode and the opencode-swarm plugin.",
 	"workspaces": [
 		"shared",
-		"backend"
+		"backend",
+		"frontend"
 	],
 	"scripts": {
-		"build": "npm run build --workspace shared && npm run build --workspace backend",
-		"typecheck": "npm run build --workspace shared && npm run typecheck --workspace backend",
+		"build": "npm run build --workspace shared && npm run build --workspace backend && npm run build --workspace frontend",
+		"build:backend": "npm run build --workspace shared && npm run build --workspace backend",
+		"build:frontend": "npm run build --workspace shared && npm run build --workspace frontend",
+		"typecheck": "npm run build --workspace shared && npm run typecheck --workspace backend && npm run typecheck --workspace frontend",
 		"test": "npm run build --workspace shared && npm run test --workspace backend",
 		"dev:backend": "npm run build --workspace shared && npm run dev --workspace backend",
+		"dev:frontend": "npm run build --workspace shared && npm run dev --workspace frontend",
 		"start:backend": "npm run start --workspace backend"
 	},
 	"engines": {

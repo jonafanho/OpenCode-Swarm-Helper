@@ -1,0 +1,280 @@
+<div class="flex flex-column gap-4">
+	<div class="flex align-items-start justify-content-between gap-3 flex-wrap">
+		<div>
+			<h1 class="m-0 text-3xl">{{ 'generate.title' | transloco }}</h1>
+			<p class="mt-2 mb-0 text-color-secondary">{{ 'generate.subtitle' | transloco }}</p>
+		</div>
+		<div class="flex gap-2 flex-wrap">
+			<p-button
+				[label]="'generate.refreshCatalog' | transloco"
+				icon="pi pi-refresh"
+				[text]="true"
+				(onClick)="loadCatalog(true)"
+				[loading]="loadingCatalog()"
+				[disabled]="generating()"
+			/>
+		</div>
+	</div>
+
+	@if (pageError()) {
+		<p-message severity="error" [text]="pageError()!" styleClass="w-full"/>
+	}
+
+	<p-card>
+		<div class="grid">
+			<div class="col-12 md:col-4">
+				<div class="text-sm text-color-secondary mb-1">{{ 'generate.catalog' | transloco }}</div>
+				<div class="font-medium">
+					@if (catalog()) {
+						{{ 'generate.catalogStats' | transloco:{paid: paidModels().length, free: freeGroups().opencodeGo.length + freeGroups().opencode.length + freeGroups().other.length, total: catalog()!.totalModels} }}
+					} @else {
+						{{ 'common.loading' | transloco }}
+					}
+				</div>
+			</div>
+			<div class="col-12 md:col-4">
+				<div class="text-sm text-color-secondary mb-1">{{ 'generate.catalogFetchedAt' | transloco }}</div>
+				<div>{{ (catalog()?.fetchedAt | date:'medium') || ('common.notAvailable' | transloco) }}</div>
+			</div>
+			<div class="col-12 md:col-4">
+				<div class="text-sm text-color-secondary mb-1">{{ 'generate.cacheTtl' | transloco }}</div>
+				<div>{{ catalog() ? ('generate.cacheTtlValue' | transloco:{seconds: (catalog()!.cacheTtlMs / 1000)}) : ('common.notAvailable' | transloco) }}</div>
+			</div>
+		</div>
+	</p-card>
+
+	<div class="grid">
+		<div class="col-12 xl:col-8">
+			<p-card>
+				<ng-template pTemplate="header">
+					<div class="px-3 pt-3">
+						<div class="text-xl font-semibold">{{ 'generate.paidTitle' | transloco }}</div>
+						<div class="text-sm text-color-secondary mt-1">{{ 'generate.paidDescription' | transloco }}</div>
+					</div>
+				</ng-template>
+
+				@if (paidModels().length === 0 && !loadingCatalog()) {
+					<p-message severity="warn" [text]="'generate.paidEmpty' | transloco" styleClass="w-full"/>
+				} @else {
+					<p-table [value]="paidModels()" [size]="'small'" [stripedRows]="true" [scrollable]="true" scrollHeight="28rem" [rowHover]="true">
+						<ng-template pTemplate="header">
+							<tr>
+								<th style="width: 4rem">{{ 'generate.select' | transloco }}</th>
+								<th style="width: 4rem">{{ 'generate.rank' | transloco }}</th>
+								<th>{{ 'generate.model' | transloco }}</th>
+								<th>{{ 'generate.provider' | transloco }}</th>
+								<th>{{ 'generate.context' | transloco }}</th>
+								<th>{{ 'generate.inputPrice' | transloco }}</th>
+								<th>{{ 'generate.outputPrice' | transloco }}</th>
+								<th>{{ 'generate.blendedPrice' | transloco }}</th>
+								<th>{{ 'generate.costToFill' | transloco }}</th>
+								<th>{{ 'generate.valueScore' | transloco }}</th>
+							</tr>
+						</ng-template>
+						<ng-template pTemplate="body" let-model>
+							<tr>
+								<td>
+									<p-radiobutton
+										name="selectedModel"
+										[value]="model.ref"
+										[ngModel]="selectedModel()"
+										(ngModelChange)="selectModel($event)"
+										[inputId]="'model-' + model.rank"
+									/>
+								</td>
+								<td>{{ model.rank }}</td>
+								<td>
+									<label [for]="'model-' + model.rank" class="cursor-pointer">
+										<div class="font-medium">{{ model.name }}</div>
+										<div class="text-sm text-color-secondary monospace">{{ model.ref }}</div>
+									</label>
+								</td>
+								<td class="monospace text-sm">{{ model.providerID }}</td>
+								<td>{{ formatContext(model.contextLimit) }}</td>
+								<td>{{ formatUsd(model.pricing.inputPerMillion) }}</td>
+								<td>{{ formatUsd(model.pricing.outputPerMillion) }}</td>
+								<td>{{ formatUsd(model.pricing.blendedPerMillion) }}</td>
+								<td>{{ formatUsd(model.pricing.costToFillContextUsd) }}</td>
+								<td>{{ formatScore(model.pricing.valueScore) }}</td>
+							</tr>
+						</ng-template>
+						<ng-template pTemplate="emptymessage">
+							<tr>
+								<td colspan="10">{{ 'generate.paidEmpty' | transloco }}</td>
+							</tr>
+						</ng-template>
+					</p-table>
+				}
+			</p-card>
+		</div>
+
+		<div class="col-12 xl:col-4 flex flex-column gap-4">
+			<p-card>
+				<ng-template pTemplate="header">
+					<div class="px-3 pt-3">
+						<div class="text-xl font-semibold">{{ 'generate.freeTitle' | transloco }}</div>
+						<div class="text-sm text-color-secondary mt-1">{{ 'generate.freeDescription' | transloco }}</div>
+					</div>
+				</ng-template>
+
+				<div class="flex flex-column gap-3">
+					<div class="flex align-items-start gap-2">
+						<p-checkbox
+							[inputId]="'free-opencode-go'"
+							[binary]="true"
+							[ngModel]="includeOpencodeGoFree()"
+							(ngModelChange)="includeOpencodeGoFree.set($event === true)"
+						/>
+						<div>
+							<label for="free-opencode-go" class="font-medium cursor-pointer">{{ 'generate.freeOpencodeGo' | transloco }}</label>
+							<div class="text-sm text-color-secondary">{{ 'generate.freeOpencodeGoHint' | transloco }}</div>
+							<div class="text-sm text-color-secondary">{{ 'generate.freeCount' | transloco:{count: freeGroups().opencodeGo.length} }}</div>
+						</div>
+					</div>
+
+					<div class="flex align-items-start gap-2">
+						<p-checkbox
+							[inputId]="'free-opencode'"
+							[binary]="true"
+							[ngModel]="includeOpencodeFree()"
+							(ngModelChange)="includeOpencodeFree.set($event === true)"
+						/>
+						<div>
+							<label for="free-opencode" class="font-medium cursor-pointer">{{ 'generate.freeOpencode' | transloco }}</label>
+							<div class="text-sm text-color-secondary">{{ 'generate.freeOpencodeHint' | transloco }}</div>
+							<div class="text-sm text-color-secondary">{{ 'generate.freeCount' | transloco:{count: freeGroups().opencode.length} }}</div>
+						</div>
+					</div>
+
+					@if (freeGroups().other.length > 0) {
+						<p-message severity="info" [text]="'generate.freeOtherNote' | transloco:{count: freeGroups().other.length}" styleClass="w-full"/>
+					}
+				</div>
+			</p-card>
+
+			<p-card>
+				<ng-template pTemplate="header">
+					<div class="px-3 pt-3">
+						<div class="text-xl font-semibold">{{ 'generate.selectionTitle' | transloco }}</div>
+						<div class="text-sm text-color-secondary mt-1">{{ 'generate.selectionDescription' | transloco }}</div>
+					</div>
+				</ng-template>
+
+				@if (!selectedPaidModel()) {
+					<p class="m-0 text-color-secondary">{{ 'generate.selectionEmpty' | transloco }}</p>
+				} @else {
+					<div class="flex gap-2 flex-wrap mb-3">
+						<p-tag [value]="'generate.selectionPaidCount' | transloco:{count: budgetPaidCount()}" severity="secondary"/>
+						<p-tag [value]="'generate.selectionFreeCount' | transloco:{count: budgetFreeCount()}" severity="info"/>
+						<p-tag [value]="'generate.selectionTotal' | transloco:{count: budgetModels().length}" severity="success"/>
+					</div>
+					<div class="max-h-20rem overflow-auto">
+						<ul class="m-0 pl-3">
+							@for (model of budgetModels(); track model.ref) {
+								<li class="mb-2">
+									<span class="monospace text-sm">{{ model.ref }}</span>
+									@if (model.isFree) {
+										<p-tag class="ml-2" [value]="'common.free' | transloco" severity="success"/>
+									}
+								</li>
+							}
+						</ul>
+					</div>
+				}
+
+				<div class="mt-3">
+					<p-button
+						[label]="'generate.generateButton' | transloco"
+						icon="pi pi-sparkles"
+						(onClick)="generate()"
+						[loading]="generating()"
+						[disabled]="loadingCatalog() || !selectedModel()"
+					/>
+				</div>
+			</p-card>
+		</div>
+	</div>
+
+	@if (result()) {
+		<p-card>
+			<ng-template pTemplate="header">
+				<div class="px-3 pt-3 flex align-items-center justify-content-between gap-2 flex-wrap">
+					<div>
+						<div class="text-xl font-semibold">{{ 'generate.resultTitle' | transloco }}</div>
+						<div class="text-sm text-color-secondary mt-1">{{ 'generate.generatedAt' | transloco }}: {{ result()!.generatedAt | date:'medium' }}</div>
+					</div>
+					<div class="flex gap-2 flex-wrap">
+						<p-button [label]="'generate.copyConfig' | transloco" icon="pi pi-copy" severity="secondary" [outlined]="true" (onClick)="copyJson()"/>
+						<p-button [label]="'generate.loadIntoEditor' | transloco" icon="pi pi-arrow-right" (onClick)="loadIntoEditor()"/>
+					</div>
+				</div>
+			</ng-template>
+
+			@if (result()!.validation.valid) {
+				<p-message severity="success" [text]="'generate.resultValid' | transloco" styleClass="w-full mb-3"/>
+			} @else {
+				<p-message severity="warn" [text]="'generate.resultInvalid' | transloco" styleClass="w-full mb-3"/>
+			}
+
+			<div class="grid mb-3">
+				<div class="col-12 md:col-4">
+					<div class="text-sm text-color-secondary mb-1">{{ 'generate.generatorModel' | transloco }}</div>
+					<div class="monospace">{{ result()!.generatorModel.ref }}</div>
+				</div>
+				<div class="col-12 md:col-4">
+					<div class="text-sm text-color-secondary mb-1">{{ 'generate.generatorStrategy' | transloco }}</div>
+					<div>{{ (result()!.generatorModel.strategy === 'cheapest-paid' ? 'generate.strategyCheapestPaid' : 'generate.strategySelected') | transloco }}</div>
+				</div>
+				<div class="col-12 md:col-4">
+					<div class="text-sm text-color-secondary mb-1">{{ 'validation.title' | transloco }}</div>
+					<p-tag
+						[value]="((result()!.validation.valid ? 'status.valid' : 'status.invalid') | transloco)"
+						[severity]="result()!.validation.valid ? 'success' : 'danger'"
+					/>
+				</div>
+			</div>
+
+			<div class="grid mb-3">
+				<div class="col-12 lg:col-4">
+					<div class="font-medium mb-2">{{ 'generate.modelsInConfig' | transloco }}</div>
+					@if (result()!.coverage.modelsInConfig.length === 0) {
+						<div class="text-color-secondary">{{ 'common.none' | transloco }}</div>
+					} @else {
+						<ul class="m-0 pl-3">
+							@for (ref of result()!.coverage.modelsInConfig; track ref) {
+								<li class="monospace text-sm mb-1">{{ ref }}</li>
+							}
+						</ul>
+					}
+				</div>
+				<div class="col-12 lg:col-4">
+					<div class="font-medium mb-2">{{ 'generate.missingFromConfig' | transloco }}</div>
+					@if (result()!.coverage.missingFromConfig.length === 0) {
+						<div class="text-color-secondary">{{ 'generate.noMissing' | transloco }}</div>
+					} @else {
+						<ul class="m-0 pl-3">
+							@for (ref of result()!.coverage.missingFromConfig; track ref) {
+								<li class="monospace text-sm mb-1">{{ ref }}</li>
+							}
+						</ul>
+					}
+				</div>
+				<div class="col-12 lg:col-4">
+					<div class="font-medium mb-2">{{ 'generate.outsideSelection' | transloco }}</div>
+					@if (result()!.coverage.outsideSelection.length === 0) {
+						<div class="text-color-secondary">{{ 'generate.noOutside' | transloco }}</div>
+					} @else {
+						<ul class="m-0 pl-3">
+							@for (ref of result()!.coverage.outsideSelection; track ref) {
+								<li class="monospace text-sm mb-1">{{ ref }}</li>
+							}
+						</ul>
+					}
+				</div>
+			</div>
+
+			<div class="text-sm text-color-secondary mb-2">{{ 'generate.scoringNote' | transloco }}</div>
+			<pre class="command-output">{{ result()!.content }}</pre>
+		</p-card>
+	}
+</div>
