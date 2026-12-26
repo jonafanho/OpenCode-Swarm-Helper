@@ -1,9 +1,9 @@
-import {DatePipe, JsonPipe} from "@angular/common";
+﻿import {DatePipe, JsonPipe} from "@angular/common";
 import {Component, computed, inject, OnInit, signal} from "@angular/core";
 import {FormsModule} from "@angular/forms";
 import {Router} from "@angular/router";
 import type {GenerateConfigResponse, ModelCatalogResponse, ModelOption} from "@opencode-swarm-helper/shared";
-import {selectModelsForBudget} from "@opencode-swarm-helper/shared";
+import {FREE_MODEL_SELECTION, selectModelsForBudget} from "@opencode-swarm-helper/shared";
 import {TranslocoPipe, TranslocoService} from "@jsverse/transloco";
 import {MessageService} from "primeng/api";
 import {Button} from "primeng/button";
@@ -29,6 +29,7 @@ export class GeneratePageComponent implements OnInit {
 	private readonly router = inject(Router);
 	private readonly draft = inject(DraftConfigService);
 
+	readonly freeSelectionValue = FREE_MODEL_SELECTION;
 	readonly loadingCatalog = signal(false);
 	readonly generating = signal(false);
 	readonly catalog = signal<ModelCatalogResponse | null>(null);
@@ -41,6 +42,7 @@ export class GeneratePageComponent implements OnInit {
 	readonly paidModels = computed(() => this.catalog()?.paid ?? []);
 	readonly freeGroups = computed(() => this.catalog()?.free ?? {opencodeGo: [], opencode: [], other: []});
 	readonly selectedPaidModel = computed(() => this.paidModels().find((model) => model.ref === this.selectedModel()) ?? null);
+	readonly isFreeOnly = computed(() => this.selectedModel() === FREE_MODEL_SELECTION);
 
 	readonly budgetModels = computed(() => {
 		const catalog = this.catalog();
@@ -57,6 +59,7 @@ export class GeneratePageComponent implements OnInit {
 
 	readonly budgetPaidCount = computed(() => this.budgetModels().filter((model) => !model.isFree).length);
 	readonly budgetFreeCount = computed(() => this.budgetModels().filter((model) => model.isFree).length);
+	readonly canGenerate = computed(() => !this.loadingCatalog() && !this.generating() && this.budgetModels().length > 0);
 
 	ngOnInit(): void {
 		this.loadCatalog(false);
@@ -69,7 +72,7 @@ export class GeneratePageComponent implements OnInit {
 			next: (catalog) => {
 				this.catalog.set(catalog);
 				const current = this.selectedModel();
-				if (current && !catalog.paid.some((model) => model.ref === current)) {
+				if (current && current !== FREE_MODEL_SELECTION && !catalog.paid.some((model) => model.ref === current)) {
 					this.selectedModel.set(null);
 				}
 				this.loadingCatalog.set(false);
@@ -92,7 +95,7 @@ export class GeneratePageComponent implements OnInit {
 
 	generate(): void {
 		const selectedModel = this.selectedModel();
-		if (!selectedModel) {
+		if (!selectedModel || this.budgetModels().length === 0) {
 			this.messages.add({
 				severity: "warn",
 				summary: this.translate.translate("generate.needSelection"),
@@ -174,7 +177,7 @@ export class GeneratePageComponent implements OnInit {
 	}
 
 	private formatNumber(value: number, maxFractionDigits: number): string {
-		return new Intl.NumberFormat("en-US", {minimumFractionDigits: 0, maximumFractionDigits: maxFractionDigits}).format(value);
+		return new Intl.NumberFormat("en-US", {minimumFractionDigits: 2, maximumFractionDigits: maxFractionDigits}).format(value);
 	}
 
 	private describeError(error: unknown): string {

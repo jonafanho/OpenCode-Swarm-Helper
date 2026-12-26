@@ -1,4 +1,4 @@
-import {chooseGeneratorModel, type GenerateConfigRequest, type GenerateConfigResponse, type ModelCatalogResponse, type ModelOption, selectModelsForBudget} from "@opencode-swarm-helper/shared";
+﻿import {buildGeneratorCandidates, FREE_MODEL_SELECTION, type GenerateConfigRequest, type GenerateConfigResponse, type ModelCatalogResponse, type ModelOption, selectModelsForBudget} from "@opencode-swarm-helper/shared";
 import type {AppConfig} from "../config.js";
 import {AppError, errorMessage} from "../errors.js";
 import {extractModelReferences} from "../lib/model-references.js";
@@ -84,9 +84,10 @@ export class GenerationService {
 
 	async generate(request: GenerateConfigRequest): Promise<GenerateConfigResponse> {
 		const catalog: ModelCatalogResponse = await this.options.catalogService.getCatalog();
-		const selectedIndex = catalog.paid.findIndex((model) => model.ref === request.selectedModel);
+		const isFreeOnly = request.selectedModel === FREE_MODEL_SELECTION;
+		const selectedIndex = isFreeOnly ? -1 : catalog.paid.findIndex((model) => model.ref === request.selectedModel);
 		const selected = selectedIndex >= 0 ? catalog.paid[selectedIndex] : undefined;
-		if (!selected) {
+		if (!isFreeOnly && !selected) {
 			throw new AppError(422, "MODEL_NOT_IN_CATALOG", `"${request.selectedModel}" is not a paid model in the current catalog.`, {
 				selectedModel: request.selectedModel,
 				paidModels: catalog.paid.length,
@@ -99,20 +100,44 @@ export class GenerationService {
 			includeOpencodeFree: request.includeOpencodeFree === true,
 		});
 		if (usedModels.length === 0) {
-			throw new AppError(422, "MODEL_NOT_IN_CATALOG", "No models were selected for generation.");
+			throw new AppError(422, "MODEL_NOT_IN_CATALOG", isFreeOnly
+				? "Select at least one free model group for free-only generation."
+				: "No models were selected for generation.");
 		}
 
-		const eligiblePaid = catalog.paid.slice(0, selectedIndex + 1);
-		const generator = chooseGeneratorModel(eligiblePaid, selected, this.options.config.generatorModelStrategy);
+		const generatorCandidates = buildGeneratorCandidates(catalog, {
+			selectedModel: request.selectedModel,
+			includeOpencodeGoFree: request.includeOpencodeGoFree === true,
+			includeOpencodeFree: request.includeOpencodeFree === true,
+		});
+		if (generatorCandidates.length === 0) {
+			throw new AppError(422, "MODEL_NOT_IN_CATALOG", "No generator model was available for the selected budget.");
+		}
+
 		const schema = await this.options.schemaService.get();
 		const usedRefs = usedModels.map((model) => model.ref);
 		const prompt = buildGenerationPrompt(usedRefs, schema.schemaText);
 
-		const rawText = await this.options.client.generateText({
-			prompt,
-			providerID: generator.providerID,
-			id: generator.id,
-		});
+		let rawText: string | undefined;
+		let generator: ModelOption | undefined;
+		let lastError: unknown;
+		for (const candidate of generatorCandidates) {
+			try {
+				rawText = await this.options.client.generateText({
+					prompt,
+					providerID: candidate.providerID,
+					id: candidate.id,
+				});
+				generator = candidate;
+				break;
+			} catch (error) {
+				lastError = error;
+			}
+		}
+
+		if (!generator || rawText === undefined) {
+			throw lastError instanceof Error ? lastError : new AppError(502, "OPENCODE_API_ERROR", "Generation failed for all candidate models.");
+		}
 
 		const config = parseGeneratedJson(rawText);
 		const content = `${JSON.stringify(config, null, 2)}\n`;

@@ -95,7 +95,7 @@ async function makeFixture(
 }
 
 describe("GenerationService.generate", () => {
-	it("sends the budget model list to the cheapest paid model and validates the returned config", async () => {
+	it("uses free models first and validates the returned config", async () => {
 		const {service, state} = await makeFixture();
 
 		const result = await service.generate({
@@ -114,9 +114,9 @@ describe("GenerationService.generate", () => {
 		];
 		expect(result.usedModels).toEqual(expectedUsed);
 		expect(result.generatorModel).toEqual({
-			providerID: "opencode-go",
-			id: "model-a",
-			ref: "opencode-go/model-a",
+			providerID: "opencode",
+			id: "free-1",
+			ref: "opencode/free-1",
 			strategy: "cheapest-paid",
 		});
 		expect(result.generatedAt).toBe("2026-12-26T12:00:00.000Z");
@@ -130,7 +130,7 @@ describe("GenerationService.generate", () => {
 
 		expect(state.generationRequests).toHaveLength(1);
 		const request = state.generationRequests[0]!;
-		expect(request.model).toEqual({providerID: "opencode-go", id: "model-a"});
+		expect(request.model).toEqual({providerID: "opencode", id: "free-1"});
 		expect(request.authorization).toBe(basicAuth("opencode", "secret-password"));
 		for (const ref of expectedUsed) {
 			expect(request.prompt).toContain(`- ${ref}\n`);
@@ -160,16 +160,50 @@ describe("GenerationService.generate", () => {
 		expect(state.generationRequests[0]!.prompt).toContain("- opencode-go/go-free-2\n");
 	});
 
-	it("uses the selected model as generator when strategy is \"selected\"", async () => {
+	it("tries paid models from cheapest to most expensive when no free models are selected", async () => {
 		const {service, state} = await makeFixture({}, {generatorModelStrategy: "selected"});
 		const result = await service.generate({selectedModel: "opencode-go/model-c"});
 		expect(result.generatorModel).toEqual({
 			providerID: "opencode-go",
-			id: "model-c",
-			ref: "opencode-go/model-c",
+			id: "model-a",
+			ref: "opencode-go/model-a",
 			strategy: "selected",
 		});
-		expect(state.generationRequests[0]!.model).toEqual({providerID: "opencode-go", id: "model-c"});
+		expect(state.generationRequests[0]!.model).toEqual({providerID: "opencode-go", id: "model-a"});
+	});
+
+	it("falls back to the next model when a generator candidate fails", async () => {
+		const state = createUpstreamState({generationText: `\`\`\`json\n${JSON.stringify(BUDGET_CONFIG, null, 2)}\n\`\`\``});
+		const config = await makeTestConfig();
+		const now = () => new Date("2026-12-26T12:00:00.000Z");
+		let generateCalls = 0;
+		const fetchImpl = async (input: string | URL | Request, init?: RequestInit): Promise<Response> => {
+			const url = String(input);
+			if (url.includes("/api/experimental/generate/text")) {
+				generateCalls += 1;
+				if (generateCalls === 1) {
+					return new Response(JSON.stringify({error: {message: "fail"}}), {status: 500, headers: {"content-type": "application/json"}});
+				}
+			}
+			return createUpstreamFetch(state)(input, init);
+		};
+		const schemaService = new SchemaService({url: SCHEMA_URL, ttlMs: 3_600_000, timeoutMs: 1_000, fetchImpl, now});
+		const client = new HttpOpencodeClient({baseUrl: "http://127.0.0.1:4096", username: config.opencodeUsername, password: config.opencodePassword, apiTimeoutMs: 1_000, generationTimeoutMs: 1_000, fetchImpl});
+		const catalogService = new ModelCatalogService({client, ttlMs: 300_000, now});
+		const validator = new ConfigValidationService({schemaService, catalogService, schemaUrl: SCHEMA_URL, now});
+		const service = new GenerationService({config, catalogService, schemaService, validator, client, now});
+
+		const result = await service.generate({selectedModel: "opencode-go/model-c", includeOpencodeFree: true});
+		expect(result.generatorModel.ref).toBe("opencode/free-2");
+		expect(generateCalls).toBe(2);
+	});
+
+	it("supports free-only generation", async () => {
+		const {service, state} = await makeFixture();
+		const result = await service.generate({selectedModel: "free", includeOpencodeGoFree: true, includeOpencodeFree: false});
+		expect(result.generatorModel.ref).toBe("opencode-go/go-free-1");
+		expect(result.usedModels).toEqual(["opencode-go/go-free-1", "opencode-go/go-free-2"]);
+		expect(state.generationRequests[0]!.model).toEqual({providerID: "opencode-go", id: "go-free-1"});
 	});
 
 	it("rejects unknown or free selected models without calling generate/text", async () => {

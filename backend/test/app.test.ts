@@ -678,9 +678,9 @@ describe("POST /api/generate", () => {
 			config: GENERATED_CONFIG,
 			validation: {valid: true, errors: []},
 			generatorModel: {
-				providerID: "opencode-go",
-				id: "model-a",
-				ref: "opencode-go/model-a",
+				providerID: "opencode",
+				id: "free-1",
+				ref: "opencode/free-1",
 				strategy: "cheapest-paid",
 			},
 			usedModels: [
@@ -699,14 +699,14 @@ describe("POST /api/generate", () => {
 		});
 		expect(state.generationRequests).toHaveLength(1);
 		expect(state.generationRequests[0]).toMatchObject({
-			model: {providerID: "opencode-go", id: "model-a"},
+			model: {providerID: "opencode", id: "free-1"},
 			authorization: basicAuth("opencode", "secret-password"),
 		});
 		expect(state.generationRequests[0]!.prompt).toContain("use these models:\n- opencode-go/model-a\n");
 		expect(body.usedModels).toHaveLength(6);
 	});
 
-	it("uses the user-selected model when configured and omits unchecked free groups", async () => {
+	it("uses the cheapest paid model first when no free models are selected, and omits unchecked free groups", async () => {
 		const {app, state} = await setup({
 			config: {generatorModelStrategy: "selected"},
 			state: {generationText: JSON.stringify(GENERATED_CONFIG)},
@@ -719,11 +719,11 @@ describe("POST /api/generate", () => {
 		expect(response.statusCode).toBe(200);
 		expect(response.json().generatorModel).toEqual({
 			providerID: "opencode-go",
-			id: "model-c",
-			ref: "opencode-go/model-c",
+			id: "model-a",
+			ref: "opencode-go/model-a",
 			strategy: "selected",
 		});
-		expect(state.generationRequests[0]!.model).toEqual({providerID: "opencode-go", id: "model-c"});
+		expect(state.generationRequests[0]!.model).toEqual({providerID: "opencode-go", id: "model-a"});
 		expect(state.generationRequests[0]!.prompt).not.toContain("- opencode/free-1");
 	});
 

@@ -216,8 +216,10 @@ export interface ModelCatalogResponse extends ModelCatalog {
 
 export type GeneratorModelStrategy = "cheapest-paid" | "selected";
 
+export const FREE_MODEL_SELECTION = "free";
+
 export interface GenerateConfigRequest {
-	/** Must be one of the paid model refs returned by GET /api/models. */
+	/** Paid model ref from GET /api/models, or "free" to generate using only selected free models. */
 	selectedModel: string;
 	includeOpencodeGoFree?: boolean;
 	includeOpencodeFree?: boolean;
