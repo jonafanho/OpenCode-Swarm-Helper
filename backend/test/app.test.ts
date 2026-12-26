@@ -597,7 +597,16 @@ describe("GET /api/models", () => {
 		expect(catalog.totalModels).toBe(12);
 		expect(catalog.fetchedAt).toEqual(expect.any(String));
 		expect(catalog.cacheTtlMs).toBe(config.modelCacheTtlMs);
-		expect(catalog.scoring).toMatchObject({name: "context-per-dollar", inputWeight: 0.75, outputWeight: 0.25});
+		expect(catalog.scoring).toMatchObject({
+			name: "workload-cost-effectiveness",
+			inputWeight: 0.75,
+			outputWeight: 0.25,
+			profile: {
+				name: "agentic-default",
+				outputRatio: 1 / 3,
+				cacheHitRatio: 0.7,
+			},
+		});
 		expect(authHeaders).toEqual([basicAuth(config.opencodeUsername, config.opencodePassword)]);
 		expect(authHeaders[0]).toBe(basicAuth("opencode", "secret-password"));
 		expect(state.modelRequests).toBe(1);

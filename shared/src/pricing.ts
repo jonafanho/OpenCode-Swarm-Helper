@@ -1,15 +1,38 @@
-import type {FreeModelGroups, ModelCatalog, ModelOption, ModelPricingInfo, ModelScoringInfo, OpenCodeModel, OpenCodeModelCostTier} from "./types.js";
+import type {FreeModelGroups, ModelCatalog, ModelOption, ModelPricingInfo, ModelScoringInfo, OpenCodeModel, OpenCodeModelCostTier, WorkloadProfile} from "./types.js";
 
+/** Legacy weights kept for backward compatibility. */
 export const INPUT_COST_WEIGHT = 0.75;
 export const OUTPUT_COST_WEIGHT = 0.25;
 
-export const MODEL_SCORING: ModelScoringInfo = {
-	name: "context-per-dollar",
+/**
+ * Default workload profile for ranking.
+ *
+ * Assumptions (tunable): coding-agent style mix where most prompt context is
+ * cached across turns, with moderate output. This is a ranking heuristic, not a
+ * bill predictor; users with different workloads should interpret ranks accordingly.
+ */
+export const DEFAULT_WORKLOAD_PROFILE: WorkloadProfile = {
+	name: "agentic-default",
 	description:
-		"Paid models are ranked by value score, the inverse of the blended cost to fill the model context window once. " +
-		"Cost to fill = blended price per 1M tokens × context window in millions. " +
-		"Blended price = 75% input price + 25% output price using the base (non-tiered) rate. " +
-		"Higher value score is more cost-effective. Ties break on lower blended price, then larger context, then model ref.",
+		"Assumes 20% uncached input, 70% cache-hit input, 10% cache-write input, " +
+		"0.33 output tokens per input token, and full context utilization. " +
+		"Cache prices fall back to input price when unavailable.",
+	uncachedInputRatio: 0.2,
+	cacheHitRatio: 0.7,
+	cacheWriteRatio: 0.1,
+	outputRatio: 1 / 3,
+	contextUtilization: 1,
+};
+
+export const MODEL_SCORING: ModelScoringInfo = {
+	name: "workload-cost-effectiveness",
+	description:
+		"Paid models are ranked by workload-weighted expected cost to fill the scored context window. " +
+		"Cost per 1M input tokens = uncached*input + cache_hit*cache_read + cache_write*cache_write + output_ratio*output, " +
+		"using the cost tier that applies at the scored context size. " +
+		"Value score = 1 / cost_to_fill_context_usd (higher is more cost-effective). " +
+		"Ties break on lower effective cost, then larger context, then model ref.",
+	profile: DEFAULT_WORKLOAD_PROFILE,
 	inputWeight: INPUT_COST_WEIGHT,
 	outputWeight: OUTPUT_COST_WEIGHT,
 };
@@ -30,9 +53,37 @@ function optionalNonNegative(value: unknown): number | null {
 	return typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : null;
 }
 
+function tierSize(tier: OpenCodeModelCostTier): number | null {
+	const size = tier.tier?.size;
+	return typeof size === "number" && Number.isFinite(size) && size > 0 ? size : null;
+}
+
 function baseCostTier(costs: OpenCodeModelCostTier[]): OpenCodeModelCostTier {
 	const base = costs.find((tier) => isRecord(tier) && !isRecord(tier.tier));
 	return base ?? costs.find(isRecord) ?? {};
+}
+
+/**
+ * Pick the cost tier that applies at `contextTokens`.
+ * - Prefer the smallest tier whose size >= contextTokens (the applicable bucket).
+ * - If no sized tier covers it, use the largest sized tier.
+ * - Fall back to the base (non-tiered) tier.
+ */
+function selectCostTier(costs: OpenCodeModelCostTier[], contextTokens: number): OpenCodeModelCostTier {
+	if (costs.length === 0) {
+		return {};
+	}
+	const sized = costs
+		.map((tier) => ({tier, size: tierSize(tier)}))
+		.filter((entry): entry is { tier: OpenCodeModelCostTier; size: number } => entry.size !== null)
+		.sort((a, b) => a.size - b.size);
+
+	if (sized.length > 0 && contextTokens > 0) {
+		const covering = sized.find((entry) => entry.size >= contextTokens);
+		return (covering ?? sized[sized.length - 1]!).tier;
+	}
+
+	return baseCostTier(costs);
 }
 
 function contextWindow(model: OpenCodeModel): number {
@@ -53,40 +104,91 @@ function modelId(model: OpenCodeModel): string {
 	return "";
 }
 
-function blendedPrice(input: number, output: number): number {
-	return input * INPUT_COST_WEIGHT + output * OUTPUT_COST_WEIGHT;
+function effectiveInputPricePerMillion(
+	tier: OpenCodeModelCostTier,
+	profile: WorkloadProfile,
+): { input: number; output: number; cacheRead: number | null; cacheWrite: number | null; effectivePerMillionInput: number } {
+	const input = nonNegativeNumber(tier.input);
+	const output = nonNegativeNumber(tier.output);
+	const cacheRead = optionalNonNegative(tier.cache?.read);
+	const cacheWrite = optionalNonNegative(tier.cache?.write);
+
+	// Fall back to input price when cache pricing is unknown (conservative: no cache discount).
+	const cacheReadPrice = cacheRead ?? input;
+	const cacheWritePrice = cacheWrite ?? input;
+
+	const uncached = Math.max(0, profile.uncachedInputRatio);
+	const cacheHit = Math.max(0, profile.cacheHitRatio);
+	const cacheWriteRatio = Math.max(0, profile.cacheWriteRatio);
+	const outputRatio = Math.max(0, profile.outputRatio);
+
+	const effectivePerMillionInput =
+		uncached * input +
+		cacheHit * cacheReadPrice +
+		cacheWriteRatio * cacheWritePrice +
+		outputRatio * output;
+
+	return {input, output, cacheRead, cacheWrite, effectivePerMillionInput};
 }
 
-function analyzeCosts(costs: unknown): { input: number; output: number; cacheRead: number | null; cacheWrite: number | null; price: number; isFree: boolean } {
-	const tiers = Array.isArray(costs) ? costs.filter((cost): cost is OpenCodeModelCostTier => isRecord(cost)) : [];
-	const base = baseCostTier(tiers);
-	const input = nonNegativeNumber(base.input);
-	const output = nonNegativeNumber(base.output);
-	const basePrice = blendedPrice(input, output);
+function hasPositivePrice(tier: OpenCodeModelCostTier): boolean {
+	const input = nonNegativeNumber(tier.input);
+	const output = nonNegativeNumber(tier.output);
+	const cacheRead = optionalNonNegative(tier.cache?.read) ?? 0;
+	const cacheWrite = optionalNonNegative(tier.cache?.write) ?? 0;
+	return input > 0 || output > 0 || cacheRead > 0 || cacheWrite > 0;
+}
 
-	const positiveTierPrices = tiers
-		.map((tier) => blendedPrice(nonNegativeNumber(tier.input), nonNegativeNumber(tier.output)))
-		.filter((price) => price > 0);
+function analyzeCosts(
+	costs: unknown,
+	scoredContextTokens: number,
+	profile: WorkloadProfile,
+): { input: number; output: number; cacheRead: number | null; cacheWrite: number | null; price: number; isFree: boolean } {
+	const tiers = Array.isArray(costs) ? costs.filter((cost): cost is OpenCodeModelCostTier => isRecord(cost)) : [];
 
 	// Free only when every listed tier is free (or no cost information exists).
-	const isFree = positiveTierPrices.length === 0;
+	const isFree = !tiers.some((tier) => hasPositivePrice(tier));
+	if (isFree) {
+		return {input: 0, output: 0, cacheRead: null, cacheWrite: null, price: 0, isFree: true};
+	}
 
-	// Rare case: free base tier with paid tiers above a context threshold. Rank by
-	// the cheapest positive paid tier so the model still lands in the paid list.
-	const price = isFree ? 0 : basePrice > 0 ? basePrice : Math.min(...positiveTierPrices);
+	// Use the tier that applies at the scored context when possible.
+	const selected = selectCostTier(tiers, scoredContextTokens);
+	const selectedPricing = effectiveInputPricePerMillion(selected, profile);
+	if (selectedPricing.effectivePerMillionInput > 0 || hasPositivePrice(selected)) {
+		return {
+			input: selectedPricing.input,
+			output: selectedPricing.output,
+			cacheRead: selectedPricing.cacheRead,
+			cacheWrite: selectedPricing.cacheWrite,
+			price: selectedPricing.effectivePerMillionInput,
+			isFree: false,
+		};
+	}
 
+	// Rare case: selected tier is free (e.g. promo base) but other tiers are paid.
+	// Rank by the cheapest positive effective price across paid tiers.
+	const paidTierPricing = tiers
+		.filter((tier) => hasPositivePrice(tier))
+		.map((tier) => effectiveInputPricePerMillion(tier, profile))
+		.filter((entry) => entry.effectivePerMillionInput > 0)
+		.sort((a, b) => a.effectivePerMillionInput - b.effectivePerMillionInput)[0];
+	if (!paidTierPricing) {
+		return {input: 0, output: 0, cacheRead: null, cacheWrite: null, price: 0, isFree: true};
+	}
 	return {
-		input,
-		output,
-		cacheRead: optionalNonNegative(base.cache?.read),
-		cacheWrite: optionalNonNegative(base.cache?.write),
-		price,
-		isFree,
+		input: paidTierPricing.input,
+		output: paidTierPricing.output,
+		cacheRead: paidTierPricing.cacheRead,
+		cacheWrite: paidTierPricing.cacheWrite,
+		price: paidTierPricing.effectivePerMillionInput,
+		isFree: false,
 	};
 }
 
 export interface AnalyzeModelOptions {
 	regionLimited?: boolean;
+	profile?: WorkloadProfile;
 }
 
 /** Build the raw pricing/option record for one model. Rank is assigned later. */
@@ -100,10 +202,12 @@ export function analyzeModel(model: OpenCodeModel, options: AnalyzeModelOptions 
 		return null;
 	}
 
-	const costs = analyzeCosts(model.cost);
+	const profile = options.profile ?? DEFAULT_WORKLOAD_PROFILE;
 	const context = contextWindow(model);
-	const contextMillions = context / 1_000_000;
-	const costToFillContextUsd = costs.isFree ? 0 : context > 0 ? costs.price * contextMillions : null;
+	const scoredContextTokens = context > 0 ? Math.floor(context * Math.max(0, Math.min(1, profile.contextUtilization))) : 0;
+	const costs = analyzeCosts(model.cost, scoredContextTokens, profile);
+	const contextMillions = scoredContextTokens / 1_000_000;
+	const costToFillContextUsd = costs.isFree ? 0 : scoredContextTokens > 0 ? costs.price * contextMillions : null;
 	const valueScore =
 		!costs.isFree && costToFillContextUsd !== null && costToFillContextUsd > 0 ? 1 / costToFillContextUsd : 0;
 
@@ -115,6 +219,7 @@ export function analyzeModel(model: OpenCodeModel, options: AnalyzeModelOptions 
 		blendedPerMillion: costs.price,
 		costToFillContextUsd,
 		valueScore,
+		scoredContextTokens: scoredContextTokens > 0 ? scoredContextTokens : null,
 	};
 
 	const limit = model.limit;
@@ -167,6 +272,8 @@ function compareFreeModels(a: ModelOption, b: ModelOption): number {
 export interface BuildModelCatalogOptions {
 	/** Model refs (providerID/id) that are region-limited and should be marked unavailable. */
 	regionLimitedRefs?: ReadonlySet<string>;
+	/** Workload profile used for cost-effectiveness scoring. Defaults to DEFAULT_WORKLOAD_PROFILE. */
+	profile?: WorkloadProfile;
 }
 
 /**
@@ -176,6 +283,7 @@ export interface BuildModelCatalogOptions {
  */
 export function buildModelCatalog(models: readonly OpenCodeModel[], options: BuildModelCatalogOptions = {}): ModelCatalog {
 	const unique = new Map<string, ModelOption>();
+	const profile = options.profile ?? DEFAULT_WORKLOAD_PROFILE;
 
 	for (const model of models) {
 		if (!isRecord(model)) {
@@ -187,7 +295,7 @@ export function buildModelCatalog(models: readonly OpenCodeModel[], options: Bui
 		if (typeof model.type === "string" && model.type !== "chat") {
 			continue;
 		}
-		const optionBase = analyzeModel(model);
+		const optionBase = analyzeModel(model, {profile});
 		const option = optionBase ? {
 			...optionBase,
 			regionLimited: optionBase.regionLimited || options.regionLimitedRefs?.has(optionBase.ref) === true,

@@ -152,26 +152,52 @@ export interface OpenCodeModelsResponse {
 	data: OpenCodeModel[];
 }
 
+export interface WorkloadProfile {
+	name: string;
+	description: string;
+	/** Fraction of input tokens that are uncached fresh reads. */
+	uncachedInputRatio: number;
+	/** Fraction of input tokens served from cache reads (hits). */
+	cacheHitRatio: number;
+	/** Fraction of input tokens written to cache. */
+	cacheWriteRatio: number;
+	/** Output tokens per 1 input token. */
+	outputRatio: number;
+	/** Fraction of the model context limit used when scoring cost-to-fill (0-1). */
+	contextUtilization: number;
+}
+
 export interface ModelScoringInfo {
 	name: string;
 	description: string;
+	profile: WorkloadProfile;
+	/** @deprecated Use profile. Kept for backward compatibility with older clients. */
 	inputWeight: number;
+	/** @deprecated Use profile. Kept for backward compatibility with older clients. */
 	outputWeight: number;
 }
 
 export interface ModelPricingInfo {
-	/** USD per 1M input tokens, from the base (non-tiered) cost. */
+	/** USD per 1M input tokens, from the selected/base cost tier. */
 	inputPerMillion: number;
-	/** USD per 1M output tokens, from the base (non-tiered) cost. */
+	/** USD per 1M output tokens, from the selected/base cost tier. */
 	outputPerMillion: number;
 	cacheReadPerMillion: number | null;
 	cacheWritePerMillion: number | null;
-	/** 0.75 × input + 0.25 × output. */
+	/**
+	 * Workload-weighted expected cost per 1M input tokens under the default profile.
+	 * Includes uncached input, cache hits/writes, and output tokens (by output ratio).
+	 */
 	blendedPerMillion: number;
-	/** Blended cost of using the full context window once, in USD. */
+	/**
+	 * Expected cost of filling the scored context window once, in USD.
+	 * Uses the workload-weighted blended price and the context tier that applies.
+	 */
 	costToFillContextUsd: number | null;
 	/** 1 / costToFillContextUsd. Higher is more cost-effective; 0 when unknown. */
 	valueScore: number;
+	/** Which context size (tokens) was used for scoring; null when unknown. */
+	scoredContextTokens: number | null;
 }
 
 export interface ModelOption {
