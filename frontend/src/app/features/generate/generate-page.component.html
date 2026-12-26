@@ -92,7 +92,7 @@
 							</tr>
 						</ng-template>
 						<ng-template #body let-model>
-							<tr class="cursor-pointer" (click)="selectModel(model.ref)">
+							<tr [class.cursor-pointer]="!model.regionLimited" [class.opacity-50]="model.regionLimited" (click)="!model.regionLimited && selectModel(model.ref)">
 								<td>
 									<p-radiobutton
 										name="selectedModel"
@@ -100,12 +100,21 @@
 										[ngModel]="selectedModel()"
 										(ngModelChange)="selectModel($event)"
 										[inputId]="'model-' + model.rank"
+										[disabled]="model.regionLimited"
 									/>
 								</td>
 								<td>{{ model.rank }}</td>
 								<td>
-									<div class="font-medium">{{ model.name }}</div>
+									<div class="flex align-items-center gap-2 flex-wrap">
+										<span class="font-medium">{{ model.name }}</span>
+										@if (model.regionLimited) {
+											<p-tag [value]="'generate.regionLimited' | transloco" severity="secondary"/>
+										}
+									</div>
 									<div class="text-sm text-color-secondary monospace">{{ model.ref }}</div>
+									@if (model.regionLimited) {
+										<div class="text-sm text-color-secondary">{{ 'generate.regionLimitedHint' | transloco }}</div>
+									}
 								</td>
 								<td class="monospace text-sm">{{ model.providerID }}</td>
 								<td>{{ formatContext(model.contextLimit) }}</td>

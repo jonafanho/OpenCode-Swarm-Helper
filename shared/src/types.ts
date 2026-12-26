@@ -190,6 +190,8 @@ export interface ModelOption {
 	/** 1-based position in the paid ranking, or null for free models. */
 	rank: number | null;
 	pricing: ModelPricingInfo;
+	/** True when OpenCode Go reports this model as limited in the current region. */
+	regionLimited: boolean;
 }
 
 export interface FreeModelGroups {

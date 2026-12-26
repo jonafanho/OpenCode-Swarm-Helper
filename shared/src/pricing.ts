@@ -85,8 +85,12 @@ function analyzeCosts(costs: unknown): { input: number; output: number; cacheRea
 	};
 }
 
+export interface AnalyzeModelOptions {
+	regionLimited?: boolean;
+}
+
 /** Build the raw pricing/option record for one model. Rank is assigned later. */
-export function analyzeModel(model: OpenCodeModel): ModelOption | null {
+export function analyzeModel(model: OpenCodeModel, options: AnalyzeModelOptions = {}): ModelOption | null {
 	if (!isRecord(model)) {
 		return null;
 	}
@@ -132,6 +136,7 @@ export function analyzeModel(model: OpenCodeModel): ModelOption | null {
 		isFree: costs.isFree,
 		rank: null,
 		pricing,
+		regionLimited: options.regionLimited === true,
 	};
 }
 
@@ -159,12 +164,17 @@ function compareFreeModels(a: ModelOption, b: ModelOption): number {
 	return a.ref.localeCompare(b.ref);
 }
 
+export interface BuildModelCatalogOptions {
+	/** Model refs (providerID/id) that are region-limited and should be marked unavailable. */
+	regionLimitedRefs?: ReadonlySet<string>;
+}
+
 /**
  * Classify and sort chat models from OpenCode.
  * - Paid models: all models with a positive base or tier price, sorted most cost-effective first.
  * - Free groups: all-free models split into opencode-go, opencode, and other providers.
  */
-export function buildModelCatalog(models: readonly OpenCodeModel[]): ModelCatalog {
+export function buildModelCatalog(models: readonly OpenCodeModel[], options: BuildModelCatalogOptions = {}): ModelCatalog {
 	const unique = new Map<string, ModelOption>();
 
 	for (const model of models) {
@@ -177,7 +187,11 @@ export function buildModelCatalog(models: readonly OpenCodeModel[]): ModelCatalo
 		if (typeof model.type === "string" && model.type !== "chat") {
 			continue;
 		}
-		const option = analyzeModel(model);
+		const optionBase = analyzeModel(model);
+		const option = optionBase ? {
+			...optionBase,
+			regionLimited: optionBase.regionLimited || options.regionLimitedRefs?.has(optionBase.ref) === true,
+		} : null;
 		if (!option) {
 			continue;
 		}
@@ -186,12 +200,12 @@ export function buildModelCatalog(models: readonly OpenCodeModel[]): ModelCatalo
 		}
 	}
 
-	const options = [...unique.values()];
-	const paid = options
+	const allOptions = [...unique.values()];
+	const paid = allOptions
 		.filter((option) => !option.isFree)
 		.sort(comparePaidModels)
 		.map((option, index) => ({...option, rank: index + 1}));
-	const freeOptions = options.filter((option) => option.isFree).sort(compareFreeModels);
+	const freeOptions = allOptions.filter((option) => option.isFree).sort(compareFreeModels);
 
 	const free: FreeModelGroups = {
 		opencodeGo: freeOptions.filter((option) => option.providerID === "opencode-go"),
@@ -202,6 +216,6 @@ export function buildModelCatalog(models: readonly OpenCodeModel[]): ModelCatalo
 	return {
 		paid,
 		free,
-		totalModels: options.length,
+		totalModels: allOptions.length,
 	};
 }

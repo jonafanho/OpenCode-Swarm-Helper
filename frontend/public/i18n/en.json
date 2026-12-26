@@ -240,7 +240,9 @@
 		"catalogEmpty": "No models were returned. Make sure OpenCode is running and reachable, then refresh the catalog.",
 		"freeOnly": "Free only",
 		"freeOnlyDescription": "Use only the selected free-model groups (no paid models).",
-		"freeOnlyHint": "Choose at least one free-model group below."
+		"freeOnlyHint": "Choose at least one free-model group below.",
+		"regionLimited": "Region limited",
+		"regionLimitedHint": "Not supported in this region"
 	},
 	"updates": {
 		"title": "Updates",

@@ -109,7 +109,7 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
 		generationTimeoutMs: config.generationTimeoutMs,
 		fetchImpl,
 	});
-	const catalogService = new ModelCatalogService({client: opencodeClient, ttlMs: config.modelCacheTtlMs, now});
+	const catalogService = new ModelCatalogService({client: opencodeClient, ttlMs: config.modelCacheTtlMs, now, fetchImpl});
 	const validator = new ConfigValidationService({
 		schemaService,
 		catalogService,

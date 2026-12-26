@@ -23,10 +23,10 @@ function uniqueModels(models: readonly ModelOption[]): ModelOption[] {
 function selectedFreeModels(catalog: Pick<ModelCatalog, "free">, selection: BudgetSelection): ModelOption[] {
 	const free: ModelOption[] = [];
 	if (selection.includeOpencodeGoFree === true) {
-		free.push(...catalog.free.opencodeGo);
+		free.push(...catalog.free.opencodeGo.filter((model) => !model.regionLimited));
 	}
 	if (selection.includeOpencodeFree === true) {
-		free.push(...catalog.free.opencode);
+		free.push(...catalog.free.opencode.filter((model) => !model.regionLimited));
 	}
 	return free;
 }
@@ -49,7 +49,7 @@ export function selectModelsForBudget(
 		if (selectedIndex === -1) {
 			return [];
 		}
-		paid = catalog.paid.slice(0, selectedIndex + 1);
+		paid = catalog.paid.slice(0, selectedIndex + 1).filter((model) => !model.regionLimited);
 	}
 	return uniqueModels([...paid, ...free]);
 }

@@ -140,12 +140,23 @@ export class ConfigValidationService {
 			const catalog = await this.catalogService.getCatalog();
 			modelsFetchedAt = catalog.fetchedAt;
 			const knownRefs = allCatalogRefs(catalog);
+			const limitedRefs = new Set(
+				[...catalog.paid, ...catalog.free.opencodeGo, ...catalog.free.opencode, ...catalog.free.other]
+					.filter((model) => model.regionLimited)
+					.map((model) => model.ref),
+			);
 			for (const ref of extractModelReferences(parsed)) {
 				if (!knownRefs.has(ref.value)) {
 					errors.push({
 						source: "model",
 						path: ref.path,
 						message: `Unknown model "${ref.value}". Use "<providerID>/<modelID>" from the /api/model?type=chat catalog.`,
+					});
+				} else if (limitedRefs.has(ref.value)) {
+					errors.push({
+						source: "model",
+						path: ref.path,
+						message: `Model "${ref.value}" is not supported in this region.`,
 					});
 				}
 			}

@@ -88,6 +88,10 @@ export class GeneratePageComponent implements OnInit {
 	}
 
 	selectModel(ref: string): void {
+		const model = this.paidModels().find((item) => item.ref === ref);
+		if (model?.regionLimited) {
+			return;
+		}
 		this.selectedModel.set(ref);
 	}
 
