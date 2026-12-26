@@ -1,0 +1,12 @@
+# Shell scripts and properties — LF.
+*.sh text eol=lf
+*.properties text eol=lf
+
+# Batch files — CRLF.
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+# Repo config files — stay LF in working tree so `core.autocrlf=true` clones don't rewrite them.
+.gitattributes text eol=lf
+.gitignore text eol=lf
+.editorconfig text eol=lf

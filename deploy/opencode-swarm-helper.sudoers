@@ -1,0 +1,9 @@
+# Sample sudoers drop-in for the OpenCode Swarm Helper backend.
+# Install with: sudo visudo -f /etc/sudoers.d/opencode-swarm-helper
+#
+# The backend runs `sudo -n systemctl restart opencode` after saving or resetting a
+# config and after applying updates. Replace `opencode` with the service user and
+# verify the
+# absolute systemctl path with `command -v systemctl` (often /usr/bin/systemctl
+# or /bin/systemctl). The service name here must match OPENCODE_SERVICE_NAME.
+opencode ALL=(root) NOPASSWD: /usr/bin/systemctl restart opencode

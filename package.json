@@ -1,0 +1,21 @@
+{
+	"name": "opencode-swarm-helper",
+	"version": "0.1.0",
+	"private": true,
+	"type": "module",
+	"description": "Backend and dashboard for managing OpenCode and the opencode-swarm plugin.",
+	"workspaces": [
+		"shared",
+		"backend"
+	],
+	"scripts": {
+		"build": "npm run build --workspace shared && npm run build --workspace backend",
+		"typecheck": "npm run build --workspace shared && npm run typecheck --workspace backend",
+		"test": "npm run build --workspace shared && npm run test --workspace backend",
+		"dev:backend": "npm run build --workspace shared && npm run dev --workspace backend",
+		"start:backend": "npm run start --workspace backend"
+	},
+	"engines": {
+		"node": ">=22.13.0"
+	}
+}
