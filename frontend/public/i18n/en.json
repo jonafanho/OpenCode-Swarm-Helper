@@ -1,4 +1,4 @@
-﻿{
+{
 	"app": {
 		"title": "OpenCode Swarm Helper",
 		"subtitle": "Manage OpenCode and opencode-swarm from one dashboard",
@@ -172,7 +172,8 @@
 		"saveFailed": "Could not save the config.",
 		"resetFailed": "Could not reset the config.",
 		"snapshotLoadFailed": "Could not load the snapshot.",
-		"reload": "Reload"
+		"reload": "Reload",
+		"validateParseError": "JSON could not be parsed; showing server validation result."
 	},
 	"generate": {
 		"title": "AI config generation",
@@ -237,7 +238,8 @@
 		"catalogLoadFailed": "Could not load the model catalog.",
 		"copyConfig": "Copy JSON",
 		"validationTitle": "Result validation",
-		"scoringNote": "Value score = 1 / (blended price per 1M tokens Ã— context window in millions). Blended price = 75% input + 25% output using the base cost rate."
+		"scoringNote": "Value score = 1 / (blended price per 1M tokens Ã— context window in millions). Blended price = 75% input + 25% output using the base cost rate.",
+		"catalogEmpty": "No models were returned. Make sure OpenCode is running and reachable, then refresh the catalog."
 	},
 	"updates": {
 		"title": "Updates",

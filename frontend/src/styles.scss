@@ -34,9 +34,11 @@ pre.command-output {
 	padding: 1rem;
 }
 
-.config-editor-textarea {
+.config-editor-textarea,
+textarea.config-editor-textarea.p-textarea {
 	width: 100%;
 	min-height: 32rem;
-	font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+	font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace !important;
 	line-height: 1.4;
+	font-size: 0.9rem;
 }

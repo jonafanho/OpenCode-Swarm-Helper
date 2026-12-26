@@ -1,4 +1,4 @@
-import {DatePipe} from "@angular/common";
+import {DatePipe, JsonPipe} from "@angular/common";
 import {HttpErrorResponse} from "@angular/common/http";
 import {Component, computed, inject, OnInit, signal} from "@angular/core";
 import {FormsModule} from "@angular/forms";
@@ -19,7 +19,7 @@ import {CommandResultComponent} from "../../shared/command-result/command-result
 
 @Component({
 	selector: "app-config-page",
-	imports: [DatePipe, FormsModule, TranslocoPipe, Button, Card, Dialog, Message, TableModule, Tag, Textarea, CommandResultComponent, PrimeTemplate],
+	imports: [DatePipe, JsonPipe, FormsModule, TranslocoPipe, Button, Card, Dialog, Message, TableModule, Tag, Textarea, CommandResultComponent, PrimeTemplate],
 	templateUrl: "./config-page.component.html",
 })
 export class ConfigPageComponent implements OnInit {
@@ -91,14 +91,24 @@ export class ConfigPageComponent implements OnInit {
 	validate(): void {
 		this.validating.set(true);
 		this.pageError.set(null);
-		this.api.validateConfig(this.editorContent()).subscribe({
+
+		const formatted = this.tryFormatJson(this.editorContent());
+		const content = formatted ?? this.editorContent();
+		if (formatted !== null) {
+			this.editorContent.set(formatted);
+		}
+
+		this.api.validateConfig(content).subscribe({
 			next: (result) => {
 				this.validation.set(result);
 				this.validating.set(false);
+				const detail = result.valid
+					? this.translate.translate("config.validatedToast")
+					: this.translate.translate("validation.issueCount", {count: result.errors.length});
 				this.messages.add({
 					severity: result.valid ? "success" : "warn",
 					summary: this.translate.translate(result.valid ? "config.validateSuccess" : "config.validateFailed"),
-					detail: this.translate.translate("config.validatedToast"),
+					detail,
 				});
 			},
 			error: (error: unknown) => {
@@ -106,6 +116,15 @@ export class ConfigPageComponent implements OnInit {
 				this.showError("config.validateFailedToast", error);
 			},
 		});
+	}
+
+	private tryFormatJson(content: string): string | null {
+		try {
+			const parsed = JSON.parse(content) as unknown;
+			return `${JSON.stringify(parsed, null, 2)}\n`;
+		} catch {
+			return null;
+		}
 	}
 
 	save(): void {

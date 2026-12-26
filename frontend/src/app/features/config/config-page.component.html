@@ -17,7 +17,7 @@
 	</div>
 
 	@if (pageError()) {
-		<p-message severity="error"  styleClass="w-full">{{ pageError()! }}</p-message>
+		<p-message severity="error" styleClass="w-full">{{ pageError()! }}</p-message>
 	}
 
 	<p-card>
@@ -55,7 +55,7 @@
 				</ng-template>
 
 				@if (!hasConfig() && !loading()) {
-					<p-message severity="info"  styleClass="w-full mb-3">{{ 'config.editorMissingHint' | transloco }}</p-message>
+					<p-message severity="info" styleClass="w-full mb-3">{{ 'config.editorMissingHint' | transloco }}</p-message>
 				}
 
 				<textarea
@@ -177,27 +177,33 @@
 			</div>
 
 			@if (validation()!.valid) {
-				<p-message severity="success"  styleClass="w-full">{{ 'validation.validDescription' | transloco }}</p-message>
+				<p-message severity="success" styleClass="w-full">{{ 'validation.validDescription' | transloco }}</p-message>
 			} @else {
-				<p-message severity="error"  styleClass="w-full mb-3">{{ 'validation.invalidDescription' | transloco }}</p-message>
-				<p-table [value]="validationIssues()" [size]="'small'" [stripedRows]="true">
-					<ng-template pTemplate="header">
-						<tr>
-							<th>{{ 'validation.issueSource' | transloco }}</th>
-							<th>{{ 'validation.issuePath' | transloco }}</th>
-							<th>{{ 'validation.issueMessage' | transloco }}</th>
-						</tr>
-					</ng-template>
-					<ng-template pTemplate="body" let-issue>
-						<tr>
-							<td>
-								<p-tag [value]="('validation.source.' + issue.source) | transloco" [severity]="issueSeverity(issue)"/>
-							</td>
-							<td class="monospace text-sm">{{ issue.path || ('common.notAvailable' | transloco) }}</td>
-							<td>{{ issue.message }}</td>
-						</tr>
-					</ng-template>
-				</p-table>
+				<p-message severity="error" styleClass="w-full mb-3">
+					{{ 'validation.invalidDescription' | transloco }} {{ 'validation.issueCount' | transloco:{count: validationIssues().length} }}
+				</p-message>
+				@if (validationIssues().length > 0) {
+					<p-table [value]="validationIssues()" [size]="'small'" [stripedRows]="true">
+						<ng-template pTemplate="header">
+							<tr>
+								<th>{{ 'validation.issueSource' | transloco }}</th>
+								<th>{{ 'validation.issuePath' | transloco }}</th>
+								<th>{{ 'validation.issueMessage' | transloco }}</th>
+							</tr>
+						</ng-template>
+						<ng-template pTemplate="body" let-issue>
+							<tr>
+								<td>
+									<p-tag [value]="('validation.source.' + issue.source) | transloco" [severity]="issueSeverity(issue)"/>
+								</td>
+								<td class="monospace text-sm">{{ issue.path || ('common.notAvailable' | transloco) }}</td>
+								<td class="white-space-normal">{{ issue.message }}</td>
+							</tr>
+						</ng-template>
+					</p-table>
+				} @else {
+					<pre class="command-output">{{ (validation()!.errors | json) }}</pre>
+				}
 			}
 		}
 	</p-card>
