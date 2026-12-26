@@ -3,11 +3,11 @@ import {takeUntilDestroyed} from "@angular/core/rxjs-interop";
 import {Title} from "@angular/platform-browser";
 import {NavigationEnd, Router, RouterOutlet} from "@angular/router";
 import {TranslocoPipe, TranslocoService} from "@jsverse/transloco";
-import {ConfirmationService} from "primeng/api";
-import {ConfirmDialog} from "primeng/confirmdialog";
-import {Tab, TabList, Tabs} from "primeng/tabs";
-import {Toast} from "primeng/toast";
-import {Toolbar} from "primeng/toolbar";
+import {ConfirmationService} from "@openng/optimus-ui/api";
+import {ConfirmDialog} from "@openng/optimus-ui/confirmdialog";
+import {Tab, TabList, Tabs} from "@openng/optimus-ui/tabs";
+import {Toast} from "@openng/optimus-ui/toast";
+import {Toolbar} from "@openng/optimus-ui/toolbar";
 import {filter} from "rxjs";
 
 @Component({

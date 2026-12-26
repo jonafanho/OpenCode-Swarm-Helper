@@ -25,5 +25,9 @@
 	},
 	"devDependencies": {
 		"baseline-browser-mapping": "^2.11.46"
+	},
+	"dependencies": {
+		"@openng/icons": "^1.0.0",
+		"@openng/optimus-ui": "^2.2.3"
 	}
 }

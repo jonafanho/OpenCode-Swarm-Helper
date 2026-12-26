@@ -2,7 +2,7 @@ import {Component, input} from "@angular/core";
 import {DatePipe} from "@angular/common";
 import type {CommandResult} from "@opencode-swarm-helper/shared";
 import {TranslocoPipe} from "@jsverse/transloco";
-import {Tag} from "primeng/tag";
+import {Tag} from "@openng/optimus-ui/tag";
 
 @Component({
 	selector: "app-command-result",

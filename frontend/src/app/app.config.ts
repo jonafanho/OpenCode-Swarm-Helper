@@ -3,10 +3,10 @@ import {ApplicationConfig, provideZonelessChangeDetection} from "@angular/core";
 import {provideAnimationsAsync} from "@angular/platform-browser/animations/async";
 import {provideRouter, withComponentInputBinding} from "@angular/router";
 import {provideTransloco} from "@jsverse/transloco";
-import {ConfirmationService, MessageService} from "primeng/api";
-import {providePrimeNG} from "primeng/config";
-import Aura from "@primeuix/themes/aura";
-import {definePreset} from "@primeuix/themes";
+import {ConfirmationService, MessageService} from "@openng/optimus-ui/api";
+import {provideOptimus} from "@openng/optimus-ui/config";
+import Aura from "@openng/optimus-ui-themes/aura";
+import {definePreset} from "@openng/optimus-ui-themes";
 import {routes} from "./app.routes";
 import {TranslocoHttpLoader} from "./core/i18n/transloco.loader";
 
@@ -34,7 +34,7 @@ export const appConfig: ApplicationConfig = {
 		provideAnimationsAsync(),
 		provideRouter(routes, withComponentInputBinding()),
 		provideHttpClient(),
-		providePrimeNG({
+		provideOptimus({
 			theme: {
 				preset: BluePreset,
 				options: {

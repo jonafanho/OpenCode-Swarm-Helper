@@ -5,14 +5,14 @@ import {Router} from "@angular/router";
 import type {GenerateConfigResponse, ModelCatalogResponse, ModelOption} from "@opencode-swarm-helper/shared";
 import {FREE_MODEL_SELECTION, selectModelsForBudget} from "@opencode-swarm-helper/shared";
 import {TranslocoPipe, TranslocoService} from "@jsverse/transloco";
-import {MessageService} from "primeng/api";
-import {Button} from "primeng/button";
-import {Card} from "primeng/card";
-import {Checkbox} from "primeng/checkbox";
-import {Message} from "primeng/message";
-import {RadioButton} from "primeng/radiobutton";
-import {TableModule} from "primeng/table";
-import {Tag} from "primeng/tag";
+import {MessageService} from "@openng/optimus-ui/api";
+import {Button} from "@openng/optimus-ui/button";
+import {Card} from "@openng/optimus-ui/card";
+import {Checkbox} from "@openng/optimus-ui/checkbox";
+import {Message} from "@openng/optimus-ui/message";
+import {RadioButton} from "@openng/optimus-ui/radiobutton";
+import {TableModule} from "@openng/optimus-ui/table";
+import {Tag} from "@openng/optimus-ui/tag";
 import {ApiService} from "../../core/api/api.service";
 import {errorCodeTranslationKey, toAppApiError} from "../../core/api/api-error";
 import {DraftConfigService} from "../../core/state/draft-config.service";
@@ -140,6 +140,30 @@ export class GeneratePageComponent implements OnInit {
 		}
 		this.draft.set(result.content);
 		void this.router.navigateByUrl("/config");
+	}
+
+	saveToConfig(): void {
+		const result = this.result();
+		if (!result) {
+			return;
+		}
+		this.generating.set(true);
+		this.api.saveConfig(result.content).subscribe({
+			next: (saved) => {
+				this.generating.set(false);
+				this.messages.add({
+					severity: saved.restart.ok ? "success" : "warn",
+					summary: this.translate.translate(saved.restart.ok ? "config.saveSuccess" : "config.saveRestartFailed"),
+					detail: saved.snapshot ? this.translate.translate("config.saveSuccessSnapshot", {name: saved.snapshot.name}) : this.translate.translate("config.saveSuccessNoSnapshot"),
+				});
+			},
+			error: (error: unknown) => {
+				this.generating.set(false);
+				const detail = this.describeError(error);
+				this.pageError.set(detail);
+				this.messages.add({severity: "error", summary: this.translate.translate("config.saveFailed"), detail});
+			},
+		});
 	}
 
 	async copyJson(): Promise<void> {
