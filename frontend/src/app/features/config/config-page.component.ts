@@ -4,7 +4,7 @@ import {Component, computed, inject, OnInit, signal} from "@angular/core";
 import {FormsModule} from "@angular/forms";
 import type {ConfigContentResponse, ConfigResetResponse, ConfigSaveResponse, ConfigValidationResult, SnapshotDetail, ValidationIssue} from "@opencode-swarm-helper/shared";
 import {TranslocoPipe, TranslocoService} from "@jsverse/transloco";
-import {ConfirmationService, MessageService, PrimeTemplate} from "primeng/api";
+import {ConfirmationService, MessageService} from "primeng/api";
 import {Button} from "primeng/button";
 import {Card} from "primeng/card";
 import {Dialog} from "primeng/dialog";
@@ -19,7 +19,7 @@ import {CommandResultComponent} from "../../shared/command-result/command-result
 
 @Component({
 	selector: "app-config-page",
-	imports: [DatePipe, JsonPipe, FormsModule, TranslocoPipe, Button, Card, Dialog, Message, TableModule, Tag, Textarea, CommandResultComponent, PrimeTemplate],
+	imports: [DatePipe, JsonPipe, FormsModule, TranslocoPipe, Button, Card, Dialog, Message, TableModule, Tag, Textarea, CommandResultComponent],
 	templateUrl: "./config-page.component.html",
 })
 export class ConfigPageComponent implements OnInit {

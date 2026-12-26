@@ -47,7 +47,7 @@
 	<div class="grid">
 		<div class="col-12 xl:col-8">
 			<p-card>
-				<ng-template pTemplate="header">
+				<ng-template #header>
 					<div class="px-3 pt-3">
 						<div class="text-xl font-semibold">{{ 'config.editorTitle' | transloco }}</div>
 						<div class="text-sm text-color-secondary mt-1">{{ 'config.editorHint' | transloco }}</div>
@@ -101,7 +101,7 @@
 
 		<div class="col-12 xl:col-4">
 			<p-card>
-				<ng-template pTemplate="header">
+				<ng-template #header>
 					<div class="px-3 pt-3">
 						<div class="text-xl font-semibold">{{ 'config.snapshotsTitle' | transloco }}</div>
 						<div class="text-sm text-color-secondary mt-1">{{ 'config.snapshotsDescription' | transloco }}</div>
@@ -112,14 +112,14 @@
 					<p class="m-0 text-color-secondary">{{ 'config.snapshotsEmpty' | transloco }}</p>
 				} @else {
 					<p-table [value]="snapshots()" [size]="'small'" [stripedRows]="true">
-						<ng-template pTemplate="header">
+						<ng-template #header>
 							<tr>
 								<th>{{ 'config.fileLabel' | transloco }}</th>
 								<th>{{ 'common.details' | transloco }}</th>
 								<th>{{ 'common.actions' | transloco }}</th>
 							</tr>
 						</ng-template>
-						<ng-template pTemplate="body" let-snapshot>
+						<ng-template #body let-snapshot>
 							<tr>
 								<td class="monospace text-sm white-space-nowrap">{{ snapshot.name }}</td>
 								<td class="text-sm">
@@ -145,7 +145,7 @@
 	</div>
 
 	<p-card>
-		<ng-template pTemplate="header">
+		<ng-template #header>
 			<div class="px-3 pt-3 flex align-items-center justify-content-between gap-2 flex-wrap">
 				<div class="text-xl font-semibold">{{ 'validation.title' | transloco }}</div>
 				@if (validation()) {
@@ -184,14 +184,14 @@
 				</p-message>
 				@if (validationIssues().length > 0) {
 					<p-table [value]="validationIssues()" [size]="'small'" [stripedRows]="true">
-						<ng-template pTemplate="header">
+						<ng-template #header>
 							<tr>
 								<th>{{ 'validation.issueSource' | transloco }}</th>
 								<th>{{ 'validation.issuePath' | transloco }}</th>
 								<th>{{ 'validation.issueMessage' | transloco }}</th>
 							</tr>
 						</ng-template>
-						<ng-template pTemplate="body" let-issue>
+						<ng-template #body let-issue>
 							<tr>
 								<td>
 									<p-tag [value]="('validation.source.' + issue.source) | transloco" [severity]="issueSeverity(issue)"/>

@@ -2,7 +2,7 @@ import {DatePipe} from "@angular/common";
 import {Component, computed, inject, OnInit, signal} from "@angular/core";
 import type {UpdateApplyResponse, UpdateCheckResult, UpdateStatusResponse} from "@opencode-swarm-helper/shared";
 import {TranslocoPipe, TranslocoService} from "@jsverse/transloco";
-import {ConfirmationService, MessageService, PrimeTemplate} from "primeng/api";
+import {ConfirmationService, MessageService} from "primeng/api";
 import {Button} from "primeng/button";
 import {Card} from "primeng/card";
 import {Message} from "primeng/message";
@@ -13,7 +13,7 @@ import {CommandResultComponent} from "../../shared/command-result/command-result
 
 @Component({
 	selector: "app-updates-page",
-	imports: [DatePipe, TranslocoPipe, Button, Card, Message, Tag, CommandResultComponent, PrimeTemplate],
+	imports: [DatePipe, TranslocoPipe, Button, Card, Message, Tag, CommandResultComponent],
 	templateUrl: "./updates-page.component.html",
 })
 export class UpdatesPageComponent implements OnInit {

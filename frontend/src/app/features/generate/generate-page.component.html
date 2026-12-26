@@ -45,12 +45,13 @@
 
 	@if (catalog() && catalog()!.totalModels === 0 && !loadingCatalog()) {
 		<p-message severity="warn" styleClass="w-full">{{ 'generate.catalogEmpty' | transloco }}</p-message>
+		<pre class="command-output">{{ catalog() | json }}</pre>
 	}
 
 	<div class="grid">
 		<div class="col-12 xl:col-8">
 			<p-card>
-				<ng-template pTemplate="header">
+				<ng-template #header>
 					<div class="px-3 pt-3">
 						<div class="text-xl font-semibold">{{ 'generate.paidTitle' | transloco }}</div>
 						<div class="text-sm text-color-secondary mt-1">{{ 'generate.paidDescription' | transloco }}</div>
@@ -61,7 +62,7 @@
 					<p-message severity="warn" styleClass="w-full">{{ 'generate.paidEmpty' | transloco }}</p-message>
 				} @else {
 					<p-table [value]="paidModels()" [size]="'small'" [stripedRows]="true" [scrollable]="true" scrollHeight="28rem" [rowHover]="true">
-						<ng-template pTemplate="header">
+						<ng-template #header>
 							<tr>
 								<th style="width: 4rem">{{ 'generate.select' | transloco }}</th>
 								<th style="width: 4rem">{{ 'generate.rank' | transloco }}</th>
@@ -75,7 +76,7 @@
 								<th>{{ 'generate.valueScore' | transloco }}</th>
 							</tr>
 						</ng-template>
-						<ng-template pTemplate="body" let-model>
+						<ng-template #body let-model>
 							<tr>
 								<td>
 									<p-radiobutton
@@ -102,7 +103,7 @@
 								<td>{{ formatScore(model.pricing.valueScore) }}</td>
 							</tr>
 						</ng-template>
-						<ng-template pTemplate="emptymessage">
+						<ng-template #emptymessage>
 							<tr>
 								<td colspan="10">{{ 'generate.paidEmpty' | transloco }}</td>
 							</tr>
@@ -114,7 +115,7 @@
 
 		<div class="col-12 xl:col-4 flex flex-column gap-4">
 			<p-card>
-				<ng-template pTemplate="header">
+				<ng-template #header>
 					<div class="px-3 pt-3">
 						<div class="text-xl font-semibold">{{ 'generate.freeTitle' | transloco }}</div>
 						<div class="text-sm text-color-secondary mt-1">{{ 'generate.freeDescription' | transloco }}</div>
@@ -157,7 +158,7 @@
 			</p-card>
 
 			<p-card>
-				<ng-template pTemplate="header">
+				<ng-template #header>
 					<div class="px-3 pt-3">
 						<div class="text-xl font-semibold">{{ 'generate.selectionTitle' | transloco }}</div>
 						<div class="text-sm text-color-secondary mt-1">{{ 'generate.selectionDescription' | transloco }}</div>
@@ -201,7 +202,7 @@
 
 	@if (result()) {
 		<p-card>
-			<ng-template pTemplate="header">
+			<ng-template #header>
 				<div class="px-3 pt-3 flex align-items-center justify-content-between gap-2 flex-wrap">
 					<div>
 						<div class="text-xl font-semibold">{{ 'generate.resultTitle' | transloco }}</div>

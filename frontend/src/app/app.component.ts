@@ -3,7 +3,7 @@ import {takeUntilDestroyed} from "@angular/core/rxjs-interop";
 import {Title} from "@angular/platform-browser";
 import {NavigationEnd, Router, RouterOutlet} from "@angular/router";
 import {TranslocoPipe, TranslocoService} from "@jsverse/transloco";
-import {ConfirmationService, PrimeTemplate} from "primeng/api";
+import {ConfirmationService} from "primeng/api";
 import {ConfirmDialog} from "primeng/confirmdialog";
 import {Tab, TabList, Tabs} from "primeng/tabs";
 import {Toast} from "primeng/toast";
@@ -12,7 +12,7 @@ import {filter} from "rxjs";
 
 @Component({
 	selector: "app-root",
-	imports: [RouterOutlet, TranslocoPipe, Toolbar, Toast, ConfirmDialog, Tabs, TabList, Tab, PrimeTemplate],
+	imports: [RouterOutlet, TranslocoPipe, Toolbar, Toast, ConfirmDialog, Tabs, TabList, Tab],
 	templateUrl: "./app.component.html",
 	styleUrl: "./app.component.scss",
 })
