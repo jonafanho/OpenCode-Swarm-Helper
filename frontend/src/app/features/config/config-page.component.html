@@ -17,7 +17,7 @@
 	</div>
 
 	@if (pageError()) {
-		<p-message severity="error" [text]="pageError()!" styleClass="w-full"/>
+		<p-message severity="error"  styleClass="w-full">{{ pageError()! }}</p-message>
 	}
 
 	<p-card>
@@ -55,7 +55,7 @@
 				</ng-template>
 
 				@if (!hasConfig() && !loading()) {
-					<p-message severity="info" [text]="'config.editorMissingHint' | transloco" styleClass="w-full mb-3"/>
+					<p-message severity="info"  styleClass="w-full mb-3">{{ 'config.editorMissingHint' | transloco }}</p-message>
 				}
 
 				<textarea
@@ -177,9 +177,9 @@
 			</div>
 
 			@if (validation()!.valid) {
-				<p-message severity="success" [text]="'validation.validDescription' | transloco" styleClass="w-full"/>
+				<p-message severity="success"  styleClass="w-full">{{ 'validation.validDescription' | transloco }}</p-message>
 			} @else {
-				<p-message severity="error" [text]="'validation.invalidDescription' | transloco" styleClass="w-full mb-3"/>
+				<p-message severity="error"  styleClass="w-full mb-3">{{ 'validation.invalidDescription' | transloco }}</p-message>
 				<p-table [value]="validationIssues()" [size]="'small'" [stripedRows]="true">
 					<ng-template pTemplate="header">
 						<tr>

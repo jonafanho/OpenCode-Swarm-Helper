@@ -17,9 +17,13 @@
 		"test": "npm run build --workspace shared && npm run test --workspace backend",
 		"dev:backend": "npm run build --workspace shared && npm run dev --workspace backend",
 		"dev:frontend": "npm run build --workspace shared && npm run dev --workspace frontend",
-		"start:backend": "npm run start --workspace backend"
+		"start:backend": "npm run start --workspace backend",
+		"update-all": "npm i baseline-browser-mapping@latest -D --force && npx npm-check-updates -u && npm install --force"
 	},
 	"engines": {
 		"node": ">=22.13.0"
+	},
+	"devDependencies": {
+		"baseline-browser-mapping": "^2.11.46"
 	}
 }

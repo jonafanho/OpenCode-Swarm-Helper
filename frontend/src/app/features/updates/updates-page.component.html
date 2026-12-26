@@ -25,7 +25,7 @@
 	</div>
 
 	@if (pageError()) {
-		<p-message severity="error" [text]="pageError()!" styleClass="w-full"/>
+		<p-message severity="error"  styleClass="w-full">{{ pageError()! }}</p-message>
 	}
 
 	<p-card>
@@ -58,7 +58,7 @@
 	</p-card>
 
 	@if (!currentResult() && loading()) {
-		<p-message severity="info" [text]="'updates.statusLoading' | transloco" styleClass="w-full"/>
+		<p-message severity="info"  styleClass="w-full">{{ 'updates.statusLoading' | transloco }}</p-message>
 	}
 
 	@if (currentResult()) {
@@ -145,7 +145,7 @@
 			} @else {
 				<div class="flex flex-column gap-2">
 					@for (err of currentResult()!.errors; track err) {
-						<p-message severity="warn" [text]="err" styleClass="w-full"/>
+						<p-message severity="warn"  styleClass="w-full">{{ err }}</p-message>
 					}
 				</div>
 			}

@@ -17,7 +17,7 @@
 	</div>
 
 	@if (pageError()) {
-		<p-message severity="error" [text]="pageError()!" styleClass="w-full"/>
+		<p-message severity="error"  styleClass="w-full">{{ pageError()! }}</p-message>
 	}
 
 	<p-card>
@@ -54,7 +54,7 @@
 				</ng-template>
 
 				@if (paidModels().length === 0 && !loadingCatalog()) {
-					<p-message severity="warn" [text]="'generate.paidEmpty' | transloco" styleClass="w-full"/>
+					<p-message severity="warn"  styleClass="w-full">{{ 'generate.paidEmpty' | transloco }}</p-message>
 				} @else {
 					<p-table [value]="paidModels()" [size]="'small'" [stripedRows]="true" [scrollable]="true" scrollHeight="28rem" [rowHover]="true">
 						<ng-template pTemplate="header">
@@ -147,7 +147,7 @@
 					</div>
 
 					@if (freeGroups().other.length > 0) {
-						<p-message severity="info" [text]="'generate.freeOtherNote' | transloco:{count: freeGroups().other.length}" styleClass="w-full"/>
+						<p-message severity="info"  styleClass="w-full">{{ 'generate.freeOtherNote' | transloco:{count: freeGroups().other.length} }}</p-message>
 					}
 				</div>
 			</p-card>
@@ -211,9 +211,9 @@
 			</ng-template>
 
 			@if (result()!.validation.valid) {
-				<p-message severity="success" [text]="'generate.resultValid' | transloco" styleClass="w-full mb-3"/>
+				<p-message severity="success"  styleClass="w-full mb-3">{{ 'generate.resultValid' | transloco }}</p-message>
 			} @else {
-				<p-message severity="warn" [text]="'generate.resultInvalid' | transloco" styleClass="w-full mb-3"/>
+				<p-message severity="warn"  styleClass="w-full mb-3">{{ 'generate.resultInvalid' | transloco }}</p-message>
 			}
 
 			<div class="grid mb-3">
