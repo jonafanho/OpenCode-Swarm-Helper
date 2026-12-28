@@ -477,7 +477,7 @@ describe("POST /api/config/reset", () => {
 		expect(runner.calls[1]).toMatchObject({file: "sudo", args: ["-n", "systemctl", "restart", "opencode"]});
 	});
 
-	it("reports a failed install after deleting the config but keeps the snapshot", async () => {
+	it("reports a failed install after deleting the config and restores it from the snapshot", async () => {
 		const {app, config, runner} = await setup({
 			runnerHandler: (spec) => {
 				if (spec.file === "bunx") {
@@ -492,15 +492,54 @@ describe("POST /api/config/reset", () => {
 		expect(response.statusCode).toBe(500);
 		const body = errorBody(response);
 		expect(body.error.code).toBe("RESET_INSTALL_FAILED");
-		const details = body.error.details as { snapshot: { name: string }; install: { ok: boolean; stderr: string } };
+		const details = body.error.details as {
+			snapshot: { name: string };
+			install: { ok: boolean; stderr: string };
+			restored: boolean;
+			restoreError?: string;
+		};
 		expect(details.install).toMatchObject({ok: false, stderr: "install exploded"});
 		expect(details.snapshot.name).toEqual(expect.any(String));
+		expect(details.restored).toBe(true);
+		expect(details.restoreError).toBeUndefined();
 
-		await expect(fs.access(config.configFile)).rejects.toMatchObject({code: "ENOENT"});
+		expect(await fs.readFile(config.configFile, "utf8")).toBe("{\"precious\":true}\n");
 		expect(await fs.readFile(path.join(config.snapshotDir, details.snapshot.name), "utf8")).toBe("{\"precious\":true}\n");
 		// A failed install never reaches the restart step.
 		expect(runner.calls).toHaveLength(1);
 		expect(runner.calls[0]).toMatchObject({file: "bunx", args: ["opencode-swarm", "install"]});
+	});
+
+	it("reports the restore failure when the snapshot cannot be read back after a failed install", async () => {
+		const {app, config} = await setup({
+			runnerHandler: async (spec) => {
+				if (spec.file === "bunx") {
+					for (const entry of await fs.readdir(config.snapshotDir)) {
+						await fs.rm(path.join(config.snapshotDir, entry), {force: true});
+					}
+					return {ok: false, exitCode: 1, stderr: "install exploded"};
+				}
+				return {ok: false, stderr: "unexpected"};
+			},
+		});
+		await fs.writeFile(config.configFile, "{\"precious\":true}\n", "utf8");
+
+		const response = await app.inject({method: "POST", url: "/api/config/reset"});
+		expect(response.statusCode).toBe(500);
+		const body = errorBody(response);
+		expect(body.error.code).toBe("RESET_INSTALL_FAILED");
+		const details = body.error.details as {
+			snapshot: { name: string };
+			install: { ok: boolean; stderr: string };
+			restored: boolean;
+			restoreError?: string;
+		};
+		expect(details.install).toMatchObject({ok: false, stderr: "install exploded"});
+		expect(details.snapshot.name).toEqual(expect.any(String));
+		expect(details.restored).toBe(false);
+		expect(details.restoreError).toEqual(expect.any(String));
+
+		await expect(fs.access(config.configFile)).rejects.toMatchObject({code: "ENOENT"});
 	});
 
 	it("reports RESET_NO_CONFIG when install succeeds without creating opencode-swarm.json", async () => {
@@ -940,6 +979,46 @@ describe("update routes", () => {
 		expect(status.json().lastAppliedAt).toBeNull();
 		expect(status.json().result).not.toBeNull();
 	});
+
+	it("skips the restart when both update commands fail", async () => {
+		const {app, runner} = await setup({
+			state: {releaseTag: "v1.2.4"},
+			runnerHandler: (spec) => {
+				const command = spec.args.join(" ");
+				if (spec.file === "opencode" && command === "--version") {
+					return {stdout: "opencode v1.2.3\n"};
+				}
+				if (spec.file === "opencode" && command === "plugin check") {
+					return {stdout: "Server\n  opencode-swarm 3.4.5 (update available: 3.5.1)\n"};
+				}
+				if (spec.file === "opencode" && command === "update") {
+					return {ok: false, exitCode: 2, stderr: "update failed"};
+				}
+				if (spec.file === "opencode" && command === "plugin update opencode-swarm") {
+					return {ok: false, exitCode: 2, stderr: "plugin update failed"};
+				}
+				if (spec.file === "sudo") {
+					return {stdout: "restarted"};
+				}
+				return {ok: false, stderr: `unexpected: ${command}`};
+			},
+		});
+
+		const apply = await app.inject({method: "POST", url: "/api/update/apply"});
+		expect(apply.statusCode).toBe(200);
+		expect(apply.json()).toMatchObject({
+			ok: false,
+			updated: false,
+			appliedAt: null,
+			restart: null,
+			steps: [{ok: false, exitCode: 2}, {ok: false, exitCode: 2}],
+		});
+		expect(apply.json().message).toContain("restart was skipped");
+		expect(runner.calls.filter((call) => call.file === "sudo")).toHaveLength(0);
+
+		const status = await app.inject({method: "GET", url: "/api/update"});
+		expect(status.json().lastAppliedAt).toBeNull();
+	});
 });
 
 /* -------------------------------------------------------------------------- */
@@ -997,6 +1076,30 @@ describe("static frontend hosting and 404 handling", () => {
 		const postToClientRoute = await app.inject({method: "POST", url: "/config"});
 		expect(postToClientRoute.statusCode).toBe(404);
 		expect(errorBody(postToClientRoute).error.code).toBe("NOT_FOUND");
+	});
+
+	it("serves the index.html cached at startup for SPA fallbacks without re-reading disk", async () => {
+		const frontendDir = await makeTempDir("opencode-swarm-helper-frontend-");
+		const indexFile = path.join(frontendDir, "index.html");
+		const originalHtml = "<!doctype html><html><body><app-root>cached dashboard</app-root></body></html>";
+		await fs.writeFile(indexFile, originalHtml, "utf8");
+
+		const {app} = await setup({frontendDistDir: frontendDir});
+
+		const first = await app.inject({method: "GET", url: "/config/editor"});
+		expect(first.statusCode).toBe(200);
+		expect(first.body).toBe(originalHtml);
+
+		// Changing or removing the file after startup must not affect SPA fallbacks.
+		await fs.writeFile(indexFile, "<html><body>updated</body></html>", "utf8");
+		const second = await app.inject({method: "GET", url: "/other/client/route"});
+		expect(second.statusCode).toBe(200);
+		expect(second.body).toBe(originalHtml);
+
+		await fs.rm(indexFile);
+		const third = await app.inject({method: "GET", url: "/after/removal"});
+		expect(third.statusCode).toBe(200);
+		expect(third.body).toBe(originalHtml);
 	});
 });
 

@@ -215,6 +215,7 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
 	const frontendDistDir = path.resolve(options.frontendDistDir ?? config.frontendDistDir);
 	const frontendIndex = path.join(frontendDistDir, "index.html");
 	const hasFrontend = fs.existsSync(frontendIndex);
+	const frontendIndexHtml = hasFrontend ? fs.readFileSync(frontendIndex) : null;
 	if (hasFrontend) {
 		await app.register(fastifyStatic, {
 			root: frontendDistDir,
@@ -226,9 +227,9 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
 	/* ----------------------------- error handling ---------------------------- */
 	app.setNotFoundHandler((request, reply) => {
 		const pathname = request.url.split("?")[0] ?? "";
-		if (!pathname.startsWith("/api/") && pathname !== "/api" && hasFrontend && (request.method === "GET" || request.method === "HEAD")) {
-			// Angular client-side routes fall back to index.html.
-			return reply.type("text/html; charset=utf-8").send(fs.readFileSync(frontendIndex));
+		if (!pathname.startsWith("/api/") && pathname !== "/api" && frontendIndexHtml !== null && (request.method === "GET" || request.method === "HEAD")) {
+			// Angular client-side routes fall back to the index.html cached at startup.
+			return reply.type("text/html; charset=utf-8").send(frontendIndexHtml);
 		}
 		return reply.code(404).send(apiErrorBody("NOT_FOUND", `Route ${request.method} ${pathname} was not found.`));
 	});

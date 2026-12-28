@@ -375,6 +375,30 @@ describe("UpdateService.applyUpdates", () => {
 			"-n systemctl restart opencode",
 		]);
 	});
+
+	it("skips the restart when both update commands fail", async () => {
+		const state = createUpstreamState({releaseTag: "v1.2.4"});
+		const runner = makeRunner({updateOk: false, pluginUpdateOk: false});
+		const {service} = await makeService(state, runner);
+
+		const result = await service.applyUpdates();
+
+		expect(result.ok).toBe(false);
+		expect(result.updated).toBe(false);
+		expect(result.appliedAt).toBeNull();
+		expect(result.restart).toBeNull();
+		expect(result.steps.map((step) => step.display)).toEqual([
+			"opencode update",
+			"opencode plugin update opencode-swarm",
+		]);
+		expect(result.steps.map((step) => step.ok)).toEqual([false, false]);
+		expect(result.message).toBe(
+			"Update commands failed, so OpenCode restart was skipped (2 failed commands: opencode update, opencode plugin update opencode-swarm).",
+		);
+		expect(runner.calls.filter((call) => call.file === "sudo" || call.file === "systemctl")).toHaveLength(0);
+		expect(service.getStatus().lastAppliedAt).toBeNull();
+		expect(service.getStatus().result).not.toBeNull();
+	});
 });
 
 describe("UpdateService scheduler", () => {

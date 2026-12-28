@@ -407,7 +407,8 @@ export class UpdateService {
 	 * Check, then run `opencode update`, `opencode plugin update <plugin>`, and
 	 * restart OpenCode. If the check confirms everything is current, no commands
 	 * run. If the check could not determine status (errors), the commands are
-	 * still attempted so a broken check cannot block updating.
+	 * still attempted so a broken check cannot block updating. The restart is
+	 * skipped when both update commands fail.
 	 */
 	async applyUpdates(): Promise<UpdateApplyResponse> {
 		return this.mutex.tryRunExclusive(async () => {
@@ -426,24 +427,26 @@ export class UpdateService {
 			}
 
 			const steps: CommandResult[] = [];
-			steps.push(
-				await this.runner.run({
-					file: this.config.opencodeBin,
-					args: ["update"],
-					cwd: this.config.homeDir,
-					timeoutMs: this.config.updateTimeoutMs,
-				}),
-			);
-			steps.push(
-				await this.runner.run({
-					file: this.config.opencodeBin,
-					args: ["plugin", "update", this.config.pluginName],
-					cwd: this.config.homeDir,
-					timeoutMs: this.config.updateTimeoutMs,
-				}),
-			);
-			const restart = await this.system.restartOpencode();
-			steps.push(restart);
+			const opencodeUpdate = await this.runner.run({
+				file: this.config.opencodeBin,
+				args: ["update"],
+				cwd: this.config.homeDir,
+				timeoutMs: this.config.updateTimeoutMs,
+			});
+			steps.push(opencodeUpdate);
+			const pluginUpdate = await this.runner.run({
+				file: this.config.opencodeBin,
+				args: ["plugin", "update", this.config.pluginName],
+				cwd: this.config.homeDir,
+				timeoutMs: this.config.updateTimeoutMs,
+			});
+			steps.push(pluginUpdate);
+
+			const anyUpdateSucceeded = opencodeUpdate.ok || pluginUpdate.ok;
+			const restart = anyUpdateSucceeded ? await this.system.restartOpencode() : null;
+			if (restart) {
+				steps.push(restart);
+			}
 
 			const ok = steps.every((step) => step.ok);
 			const appliedAt = ok ? this.now().toISOString() : null;
@@ -454,13 +457,16 @@ export class UpdateService {
 			}
 
 			const failed = steps.filter((step) => !step.ok);
+			const failedSummary = `${failed.length} failed command${failed.length === 1 ? "" : "s"}: ${failed
+				.map((step) => step.display)
+				.join(", ")}`;
 			const message = ok
 				? before.hasUpdates
 					? "Updates applied and OpenCode restarted."
 					: "Update commands completed and OpenCode restarted (the previous check was inconclusive)."
-				: `Update finished with ${failed.length} failed command${failed.length === 1 ? "" : "s"}: ${failed
-					.map((step) => step.display)
-					.join(", ")}.`;
+				: restart === null
+					? `Update commands failed, so OpenCode restart was skipped (${failedSummary}).`
+					: `Update finished with ${failedSummary}.`;
 
 			return {
 				ok,

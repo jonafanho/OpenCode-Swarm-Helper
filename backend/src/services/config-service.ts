@@ -1,7 +1,14 @@
 import fs from "node:fs/promises";
-import type {ConfigContentResponse, ConfigResetResponse, ConfigSaveResponse, ConfigValidationResult, SnapshotDetail} from "@opencode-swarm-helper/shared";
+import type {
+	ConfigContentResponse,
+	ConfigResetResponse,
+	ConfigSaveResponse,
+	ConfigSnapshotInfo,
+	ConfigValidationResult,
+	SnapshotDetail,
+} from "@opencode-swarm-helper/shared";
 import type {AppConfig} from "../config.js";
-import {AppError} from "../errors.js";
+import {AppError, errorMessage} from "../errors.js";
 import type {CommandRunner} from "../lib/command-runner.js";
 import {atomicWriteFile} from "../lib/fs-utils.js";
 import {Mutex} from "../lib/mutex.js";
@@ -139,9 +146,12 @@ export class ConfigService {
 			});
 
 			if (!install.ok) {
+				const restore = await this.restoreFromSnapshot(snapshot);
 				throw new AppError(500, "RESET_INSTALL_FAILED", "opencode-swarm install failed after the config was removed.", {
 					snapshot,
 					install,
+					restored: restore.restored,
+					...(restore.error !== undefined ? {restoreError: restore.error} : {}),
 				});
 			}
 
@@ -163,6 +173,22 @@ export class ConfigService {
 
 			return {reset: true, snapshot, install, restart, config};
 		});
+	}
+
+	/** Best-effort restore of the previous config after a failed install. */
+	private async restoreFromSnapshot(snapshot: ConfigSnapshotInfo | null): Promise<{restored: boolean; error?: string}> {
+		if (snapshot === null) {
+			return {restored: false};
+		}
+		try {
+			const detail = await this.snapshots.read(snapshot.name);
+			await atomicWriteFile(this.config.configFile, detail.content);
+			return {restored: true};
+		} catch (error) {
+			const message = errorMessage(error);
+			this.logger?.warn({snapshot: snapshot.name, restoreError: message}, "Failed to restore config from snapshot after install failure");
+			return {restored: false, error: message};
+		}
 	}
 
 	readSnapshot(name: string): Promise<SnapshotDetail> {
