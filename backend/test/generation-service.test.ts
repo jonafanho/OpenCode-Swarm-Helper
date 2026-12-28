@@ -5,7 +5,7 @@ import {ModelCatalogService} from "../src/services/model-catalog-service.js";
 import {HttpOpencodeClient} from "../src/services/opencode-client.js";
 import {SchemaService} from "../src/services/schema-service.js";
 import {ConfigValidationService} from "../src/services/config-validation-service.js";
-import {basicAuth, createUpstreamFetch, createUpstreamState, makeTestConfig, SCHEMA_URL, TEST_SCHEMA_TEXT, type UpstreamState} from "./helpers.js";
+import {basicAuth, createUpstreamFetch, createUpstreamState, jsonResponse, makeTestConfig, SCHEMA_URL, TEST_SCHEMA_TEXT, type UpstreamState} from "./helpers.js";
 
 describe("buildGenerationPrompt", () => {
 	it("lists the allowed models, embeds the live schema text, and asks for JSON only", () => {
@@ -74,10 +74,12 @@ const BUDGET_CONFIG = {
 async function makeFixture(
 	stateOverrides: Partial<UpstreamState> = {},
 	configOverrides: Parameters<typeof makeTestConfig>[0] = {},
+	wrapFetch?: (inner: typeof fetch) => typeof fetch,
 ): Promise<Fixture> {
 	const state = createUpstreamState({generationText: `\`\`\`json\n${JSON.stringify(BUDGET_CONFIG, null, 2)}\n\`\`\``, ...stateOverrides});
 	const config = await makeTestConfig(configOverrides);
-	const fetchImpl = createUpstreamFetch(state);
+	const innerFetch = createUpstreamFetch(state);
+	const fetchImpl = wrapFetch ? wrapFetch(innerFetch) : innerFetch;
 	const now = () => new Date("2026-12-26T12:00:00.000Z");
 	const schemaService = new SchemaService({url: SCHEMA_URL, ttlMs: 3_600_000, timeoutMs: 1_000, fetchImpl, now});
 	const client = new HttpOpencodeClient({
@@ -88,7 +90,7 @@ async function makeFixture(
 		generationTimeoutMs: 1_000,
 		fetchImpl,
 	});
-	const catalogService = new ModelCatalogService({client, ttlMs: 300_000, now});
+	const catalogService = new ModelCatalogService({client: client, ttlMs: 300_000, now, fetchImpl});
 	const validator = new ConfigValidationService({schemaService, catalogService, schemaUrl: SCHEMA_URL, now});
 	const service = new GenerationService({config, catalogService, schemaService, validator, client, now});
 	return {service, state};
@@ -216,6 +218,23 @@ describe("GenerationService.generate", () => {
 		}
 		expect(state.generationRequests).toHaveLength(0);
 		// Selection is rejected before fetching the schema.
+		expect(state.schemaRequests).toBe(0);
+	});
+
+	it("rejects a region-limited selected paid model without calling generate/text", async () => {
+		const {service, state} = await makeFixture({}, {}, (inner) => async (input, init) => {
+			if (String(input).includes("/inference/go/v1/models")) {
+				return jsonResponse({data: [{id: "model-c", go: {limited_regions: true}}]});
+			}
+			return inner(input, init);
+		});
+
+		await expect(service.generate({selectedModel: "opencode-go/model-c", includeOpencodeFree: true})).rejects.toMatchObject({
+			statusCode: 422,
+			code: "MODEL_NOT_IN_CATALOG",
+			details: {selectedModel: "opencode-go/model-c", regionLimited: true},
+		});
+		expect(state.generationRequests).toHaveLength(0);
 		expect(state.schemaRequests).toBe(0);
 	});
 

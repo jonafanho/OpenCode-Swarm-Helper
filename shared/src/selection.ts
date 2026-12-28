@@ -81,8 +81,8 @@ export function buildGeneratorCandidates(
 		return [];
 	}
 
-	const paidBudget = catalog.paid.slice(0, selectedIndex + 1);
-	const selected = paidBudget[selectedIndex];
+	const paidBudget = catalog.paid.slice(0, selectedIndex + 1).filter((model) => !model.regionLimited);
+	const selected = paidBudget.find((model) => model.ref === selection.selectedModel);
 	if (!selected) {
 		return uniqueModels([...free, ...paidBudget]);
 	}

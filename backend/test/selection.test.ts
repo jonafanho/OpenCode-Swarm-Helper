@@ -55,6 +55,24 @@ describe("selectModelsForBudget", () => {
 		expect(selectModelsForBudget(catalog, {selectedModel: "opencode/free-1"})).toEqual([]);
 	});
 
+	it("excludes region-limited paid models from the selected budget", () => {
+		const regionLimitedCatalog = buildModelCatalog(sampleModels, {
+			regionLimitedRefs: new Set(["opencode-go/model-b"]),
+		});
+		const selected = selectModelsForBudget(regionLimitedCatalog, {
+			selectedModel: "opencode-go/model-c",
+			includeOpencodeGoFree: false,
+			includeOpencodeFree: true,
+		});
+		expect(selected.map((model) => model.ref)).toEqual([
+			"opencode-go/model-a",
+			"opencode-go/model-c",
+			"opencode/free-1",
+			"opencode/free-2",
+			"opencode/free-3",
+		]);
+	});
+
 	it("does not duplicate models when a free group overlaps with paid refs", () => {
 		const overlapping = {
 			paid: catalog.paid,
@@ -119,5 +137,63 @@ describe("buildGeneratorCandidates", () => {
 
 	it("returns an empty list for an unknown paid selection", () => {
 		expect(buildGeneratorCandidates(catalog, {selectedModel: "opencode-go/missing"}, "cheapest-paid")).toEqual([]);
+	});
+
+	it("excludes region-limited paid models from candidates for both strategies", () => {
+		const regionLimitedCatalog = buildModelCatalog(sampleModels, {
+			regionLimitedRefs: new Set(["opencode-go/model-b"]),
+		});
+		const selection = {
+			selectedModel: "opencode-go/model-c",
+			includeOpencodeGoFree: false,
+			includeOpencodeFree: true,
+		};
+		expect(buildGeneratorCandidates(regionLimitedCatalog, selection, "cheapest-paid").map((model) => model.ref)).toEqual([
+			"opencode/free-1",
+			"opencode/free-2",
+			"opencode/free-3",
+			"opencode-go/model-a",
+			"opencode-go/model-c",
+		]);
+		expect(buildGeneratorCandidates(regionLimitedCatalog, selection, "selected").map((model) => model.ref)).toEqual([
+			"opencode-go/model-c",
+			"opencode/free-1",
+			"opencode/free-2",
+			"opencode/free-3",
+			"opencode-go/model-a",
+		]);
+	});
+
+	it("excludes the selected model when it is itself region-limited", () => {
+		const regionLimitedCatalog = buildModelCatalog(sampleModels, {
+			regionLimitedRefs: new Set(["opencode-go/model-c"]),
+		});
+		const selection = {
+			selectedModel: "opencode-go/model-c",
+			includeOpencodeGoFree: false,
+			includeOpencodeFree: true,
+		};
+		for (const strategy of ["cheapest-paid", "selected"] as const) {
+			const refs = buildGeneratorCandidates(regionLimitedCatalog, selection, strategy).map((model) => model.ref);
+			expect(refs).toEqual([
+				"opencode/free-1",
+				"opencode/free-2",
+				"opencode/free-3",
+				"opencode-go/model-a",
+				"opencode-go/model-b",
+			]);
+			expect(refs).not.toContain("opencode-go/model-c");
+		}
+	});
+
+	it("returns an empty list when the selected model is region-limited and no other models are eligible", () => {
+		const onlyModel = catalog.paid[0]!;
+		const regionLimitedOnly = {
+			paid: [{...onlyModel, regionLimited: true}],
+			free: {opencodeGo: [], opencode: [], other: []},
+		};
+		for (const strategy of ["cheapest-paid", "selected"] as const) {
+			expect(buildGeneratorCandidates(regionLimitedOnly, {selectedModel: onlyModel.ref}, strategy)).toEqual([]);
+		}
 	});
 });

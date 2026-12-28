@@ -93,6 +93,12 @@ export class GenerationService {
 				paidModels: catalog.paid.length,
 			});
 		}
+		if (selected?.regionLimited === true) {
+			throw new AppError(422, "MODEL_NOT_IN_CATALOG", `"${request.selectedModel}" is region-limited and cannot be used for generation.`, {
+				selectedModel: request.selectedModel,
+				regionLimited: true,
+			});
+		}
 
 		const usedModels: ModelOption[] = selectModelsForBudget(catalog, {
 			selectedModel: request.selectedModel,

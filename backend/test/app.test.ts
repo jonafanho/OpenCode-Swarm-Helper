@@ -4,7 +4,7 @@ import type {FastifyInstance} from "fastify";
 import {afterEach, describe, expect, it} from "vitest";
 import {buildApp} from "../src/app.js";
 import type {AppConfig} from "../src/config.js";
-import {basicAuth, createUpstreamFetch, createUpstreamState, FakeCommandRunner, fakeFetch, type FakeRunnerHandler, makeTempDir, makeTestConfig, sampleModels, SCHEMA_URL, TEST_SCHEMA_TEXT, type UpstreamState, VALID_CONFIG} from "./helpers.js";
+import {basicAuth, createUpstreamFetch, createUpstreamState, FakeCommandRunner, fakeFetch, type FakeRunnerHandler, jsonResponse, makeTempDir, makeTestConfig, sampleModels, SCHEMA_URL, TEST_SCHEMA_TEXT, type UpstreamState, VALID_CONFIG} from "./helpers.js";
 
 const GENERATED_CONFIG = {
 	$schema: SCHEMA_URL,
@@ -752,6 +752,28 @@ describe("POST /api/generate", () => {
 		const free = await app.inject({method: "POST", url: "/api/generate", payload: {selectedModel: "opencode/free-1"}});
 		expect(free.statusCode).toBe(422);
 		expect(errorBody(free).error.code).toBe("MODEL_NOT_IN_CATALOG");
+		expect(state.generationRequests).toHaveLength(0);
+	});
+
+	it("rejects a region-limited selected paid model", async () => {
+		const {app, state} = await setup({
+			state: {generationText: JSON.stringify(GENERATED_CONFIG)},
+			wrapFetch: (inner) => async (input, init) => {
+				if (String(input).includes("/inference/go/v1/models")) {
+					return jsonResponse({data: [{id: "model-c", go: {limited_regions: true}}]});
+				}
+				return inner(input, init);
+			},
+		});
+
+		const response = await app.inject({
+			method: "POST",
+			url: "/api/generate",
+			payload: {selectedModel: "opencode-go/model-c", includeOpencodeFree: true},
+		});
+		expect(response.statusCode).toBe(422);
+		expect(errorBody(response).error.code).toBe("MODEL_NOT_IN_CATALOG");
+		expect(errorBody(response).error.message).toContain("region-limited");
 		expect(state.generationRequests).toHaveLength(0);
 	});
 
